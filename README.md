@@ -18,7 +18,7 @@ Then open `docs/index.html`. The first run downloads about three years of index 
 2. Settings → Pages → Source: **GitHub Actions**.
 3. Actions → Daily update → **Run workflow**.
 
-It then runs at about 07:07 and 19:13 IST. GitHub can start scheduled runs late.
+It then runs about every 3 hours. GitHub can start scheduled runs late.
 Pages for a private repository needs a paid GitHub plan, and the published site is public on most plans.
 
 Some Indian sites refuse requests from cloud servers. After the first run, check the site's **Sources** page.
@@ -36,7 +36,8 @@ Economic Times and Mint feeds have not been tested yet.
 | Rate and currency history | FRED (St. Louis Fed); repo rate from the RBI Handbook and policy statements |
 | Long-run macro | World Bank |
 
-Add an RSS source by adding one line to `tracker/sources.py`.
+Add an RSS source by adding one line to `tracker/sources.py`. Edit `tracker/classify.py` to change
+what counts as relevant, how sectors are matched and which companies each theme lists.
 
 ## Limits
 

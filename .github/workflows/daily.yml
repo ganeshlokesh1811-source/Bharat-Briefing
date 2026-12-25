@@ -2,8 +2,7 @@ name: Daily update
 
 on:
   schedule:
-    - cron: "37 1 * * *"    # 07:07 IST: overnight filings and news
-    - cron: "43 13 * * *"   # 19:13 IST: after market close
+    - cron: "37 */3 * * *"  # every 3 hours: the government feeds only hold the last few releases
   workflow_dispatch:
   push:
     branches: [main]

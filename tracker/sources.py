@@ -36,6 +36,12 @@ FEEDS = [
     ("bs_opinion", "Business Standard", "news", "Opinion", "https://www.business-standard.com/rss/opinion-105.rss", False),
 ]
 
+# Per feed: "trusted" skips the keyword relevance test (market-only feeds);
+# "india_only" keeps only items that mention India (global publications)
+FEED_FLAGS = {
+    "et_markets": {"trusted": True}, "mint_markets": {"trusted": True}, "bs_markets": {"trusted": True},
+}
+
 # World Bank indicator code -> (title, unit)
 MACRO = {
     "NY.GDP.MKTP.KD.ZG": ("Real GDP growth", "%"),

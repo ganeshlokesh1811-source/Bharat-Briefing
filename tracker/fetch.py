@@ -21,7 +21,8 @@ from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from sources import DIRECTORY, FEEDS, MACRO
+import classify
+from sources import DIRECTORY, FEED_FLAGS, FEEDS, MACRO
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "docs" / "data"
@@ -154,7 +155,11 @@ def update_feeds(status):
             merged[item["id"]] = item
         cutoff = (NOW - timedelta(days=days)).isoformat()
         items = sorted(merged.values(), key=lambda i: i["date"], reverse=True)
-        save(section, [i for i in items if i["date"] >= cutoff][:6000])
+        items = [i for i in items if i["date"] >= cutoff]
+        if section != "filings":
+            items = [classify.tag(i) for i in items
+                     if classify.relevant(i, section, FEED_FLAGS.get(i["feed"], {}))]
+        save(section, items[:6000])
 
 
 def record(status, sid, name, url, count=None, error=None):
@@ -266,6 +271,28 @@ def update_breadth(status, holidays):
         record(status, "nse_bhav", "NSE · Daily price file", url.format("DDMMYYYY"), len(breadth))
     except Exception as e:
         record(status, "nse_bhav", "NSE · Daily price file", url.format("DDMMYYYY"), error=e)
+
+
+def update_companies(status):
+    """NSE's own industry classification of the Nifty 500, to name who a policy touches."""
+    url = "https://nsearchives.nseindia.com/content/indices/ind_nifty{}list.csv"
+    try:
+        rows = {n: list(csv.DictReader(io.StringIO(get(url.format(n)).decode("utf-8-sig")))) for n in (500, 100)}
+        large = {r["Symbol"] for r in rows[100]}
+        companies = {r["Symbol"]: [re.sub(r" (Ltd\.?|Limited)$", "", r["Company Name"]), r["Industry"],
+                                   int(r["Symbol"] in large)] for r in rows[500]}
+        # Theme companies outside the Nifty 500 still need a name
+        listed = get("https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv").decode("utf-8-sig")
+        wanted = {s for t in classify.THEMES.values() for s in t[2].split()} - companies.keys()
+        for r in csv.DictReader(io.StringIO(listed), skipinitialspace=True):
+            if r["SYMBOL"] in wanted:
+                companies[r["SYMBOL"]] = [re.sub(r" (Ltd\.?|Limited)$", "", r["NAME OF COMPANY"]), "", 0]
+        if not companies:
+            raise ValueError("empty company list")
+        save("companies", companies)
+        record(status, "nse_companies", "NSE · Company industry list", url.format(500), len(companies))
+    except Exception as e:
+        record(status, "nse_companies", "NSE · Company industry list", url.format(500), error=e)
 
 
 def update_deals(status):
@@ -454,7 +481,7 @@ def update_macro(status):
 def bundle():
     """One script file, so the site also works when opened straight from disk."""
     names = ["filings", "policy", "news", "indices", "breadth", "movers", "deals",
-             "rates", "history", "macro", "status", "meta"]
+             "rates", "history", "companies", "macro", "status", "meta"]
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (DATA / "bundle.js").write_text(f"window.DATA={text};\n")
@@ -468,6 +495,7 @@ def main():
     update_indices(status, holidays)
     update_breadth(status, set(holidays))
     update_deals(status)
+    update_companies(status)
     update_rates(status)
     update_history(status)
     update_macro(status)
