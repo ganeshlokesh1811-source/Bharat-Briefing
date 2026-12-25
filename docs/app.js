@@ -13,7 +13,7 @@ const store = {
 
 const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || [])];
 const BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const state = {index: "Nifty 50", range: 365, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
+const state = {index: "Nifty 50", range: 365, years: 10, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
 
 /* ---------- charts ---------- */
 const charts = [];
@@ -198,9 +198,19 @@ function economy() {
       `<div class="tile"><b>${fmt(last[1])}</b></div>` + lineChart([{name: m.title, color: "var(--s1)", points: m.points}], {label: year, height: 180}),
       `${last[0]} · ${srcLink(m.url, "World Bank")}`);
   }).join("");
-  const hist = (k, name) => card(name, lineChart([{name, color: "var(--s1)", points: (D.rates || []).filter(r => r[k] != null).map(r => [r.date, r[k]])}], {digits: 3, height: 180}),
-    "History builds up from the first daily run · " + srcLink("https://www.rbi.org.in/", "RBI"));
-  return `<h2>Rates and currency</h2><div class="grid">${hist("repo", "Policy repo rate %")}${hist("usdinr", "₹ per US dollar")}${hist("gs10", "10-year G-sec yield %")}${hist("tbill91", "91-day T-bill %")}</div>
+  const latest = D.rates?.at(-1) || {};
+  const hist = key => {
+    const h = D.history?.[key];
+    if (!h) return "";
+    const last = h.points.at(-1);
+    const rows = state.years ? since(h.points, state.years * 365) : h.points;
+    const now = latest[key] != null && key !== "gs10" ? ` · RBI shows ${fmt(latest[key])} on ${day(latest.date)}` : "";
+    return card(esc(h.title), `<div class="tile"><b>${fmt(last[1])}</b></div>` + lineChart([{name: h.title, color: "var(--s1)", points: rows}], {height: 190}),
+      `Latest in series ${day(last[0])}${now} · ${srcLink(h.url, h.publisher)}`);
+  };
+  const ranges = [[1, "1Y"], [5, "5Y"], [10, "10Y"], [0, "All"]];
+  return `<h2>Rates and currency</h2><div class="controls">${ranges.map(r => `<button data-years="${r[0]}" class="${state.years === r[0] ? "on" : ""}">${r[1]}</button>`).join("")}</div>
+  <div class="grid">${["repo", "usdinr", "gs10", "mm3", "call"].map(hist).join("")}</div>
   <h2>Long-run indicators (annual)</h2><div class="grid">${cards}</div>`;
 }
 
@@ -251,6 +261,7 @@ document.addEventListener("click", e => {
     if (page() === "saved") render();
     else { b.textContent = all[id] ? "★" : "☆"; }
   } else if (b.dataset.range) { state.range = +b.dataset.range; render(); }
+  else if (b.dataset.years) { state.years = +b.dataset.years; render(); }
   else if (b.dataset.cat) { state.cat = b.dataset.cat; state.limit = 60; render(); }
   else if (b.dataset.unwatch) { store.set("watch", watch().filter(w => w !== b.dataset.unwatch)); render(); }
   else if (b.id === "watchonly") { state.watchOnly = !state.watchOnly; render(); }

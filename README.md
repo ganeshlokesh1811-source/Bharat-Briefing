@@ -32,7 +32,8 @@ Economic Times and Mint feeds have not been tested yet.
 | Policy | RBI, SEBI, PIB, NSE circulars, BSE notices |
 | News and opinion | Economic Times, Mint, Business Standard RSS (headline, short summary, link) |
 | Indices, valuations, breadth, deals | NSE daily files |
-| Rates and currency | RBI home page |
+| Current rates and currency | RBI home page |
+| Rate and currency history | FRED (St. Louis Fed), BIS policy rates |
 | Long-run macro | World Bank |
 
 Add an RSS source by adding one line to `tracker/sources.py`.

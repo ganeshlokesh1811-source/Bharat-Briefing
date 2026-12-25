@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -326,6 +327,48 @@ def update_rates(status):
         record(status, "rbi_rates", "RBI · Current rates", url, error=e)
 
 
+FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}&cosd=2000-01-01"
+BIS = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.IN/all?startPeriod=2000-01-01&format=csv"
+
+# key -> (title, publisher, download URL, page to cite, date column, value column)
+HISTORY = {
+    "repo": ("Policy repo rate %", "BIS central bank policy rates", BIS,
+             "https://data.bis.org/topics/CBPOL", "TIME_PERIOD", "OBS_VALUE"),
+    **{key: (title, f"FRED {code}", FRED.format(code), f"https://fred.stlouisfed.org/series/{code}",
+             "observation_date", code)
+       for key, title, code in [
+           ("usdinr", "₹ per US dollar", "DEXINUS"),
+           ("gs10", "10-year government bond yield %", "INDIRLTLT01STM"),
+           ("mm3", "3-month interbank rate %", "INDIR3TIB01STM"),
+           ("call", "Overnight call money rate %", "IRSTCI01INM156N"),
+       ]},
+}
+
+
+def download(url):
+    """FRED drops Python's connections and HTTP/2 ones, so it is read with curl over HTTP/1.1."""
+    if "stlouisfed.org" not in url:
+        return get(url)
+    return subprocess.run(["curl", "-sSf", "--http1.1", "--retry", "2", "-m", "60", url],
+                          check=True, capture_output=True, timeout=200).stdout
+
+
+def update_history(status):
+    history = load("history", {})
+    for key, (title, publisher, url, page, date_col, value_col) in HISTORY.items():
+        try:
+            rows = csv.DictReader(io.StringIO(download(url).decode("utf-8-sig")))
+            points = [[r[date_col], v] for r in rows
+                      if (v := num(r[value_col])) is not None and v == v]  # v == v drops NaN
+            if not points:
+                raise ValueError("no observations in the download")
+            history[key] = {"title": title, "publisher": publisher, "url": page, "points": sorted(points)}
+            record(status, f"history_{key}", f"History · {title} ({publisher})", url, len(points))
+        except Exception as e:
+            record(status, f"history_{key}", f"History · {title} ({publisher})", url, error=e)
+    save("history", history)
+
+
 def update_macro(status):
     macro = load("macro", {})
     base = "https://api.worldbank.org/v2/country/IND/indicator/{}?format=json&per_page=80"
@@ -350,7 +393,7 @@ def update_macro(status):
 def bundle():
     """One script file, so the site also works when opened straight from disk."""
     names = ["filings", "policy", "news", "indices", "breadth", "movers", "deals",
-             "rates", "macro", "status", "meta"]
+             "rates", "history", "macro", "status", "meta"]
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (DATA / "bundle.js").write_text(f"window.DATA={text};\n")
@@ -365,6 +408,7 @@ def main():
     update_breadth(status, set(holidays))
     update_deals(status)
     update_rates(status)
+    update_history(status)
     update_macro(status)
     save("holidays", sorted(holidays))
     save("status", status)
