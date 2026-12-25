@@ -116,7 +116,6 @@ DIRECTORY = [
     ("Fund house views", "DSP: latest literature", "https://www.dspim.com/latest-literature"),
     ("Fund house views", "Aditya Birla Sun Life: monthly outlook", "https://mutualfund.adityabirlacapital.com/abslamc-knowledge-centre/monthly-outlook"),
     ("Economists and research", "Tessellatum (Neelkanth Mishra)", "https://tessellatum.in/"),
-    ("Economists and research", "FinanceRadar (another tracker)", "https://financeradar.news/"),
     ("On X", "@neelkanthmishra", "https://x.com/neelkanthmishra"),
     ("On X", "@SahilKapoor", "https://x.com/SahilKapoor"),
     ("On X", "@Ajay_Bagga", "https://x.com/Ajay_Bagga"),
