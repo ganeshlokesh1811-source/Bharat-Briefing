@@ -245,12 +245,24 @@ def fetch_feed(feed):
     return out
 
 
-def update_feeds(status):
+def is_manual(url):
+    """Substack refuses GitHub's servers; these are updated with tracker/newsletters.py."""
+    return ".substack.com" in url
+
+
+def update_feeds(status, feeds=None):
+    if feeds is None:
+        feeds = [f for f in FEEDS if not (os.environ.get("GITHUB_ACTIONS") and is_manual(f[4]))]
+        for fid, publisher, _, category, url, _ in FEEDS:
+            if is_manual(url) and fid not in {f[0] for f in feeds}:
+                previous = status.get(fid, {})
+                status[fid] = {"name": f"{publisher} · {category}", "url": url, "ok": True, "manual": True,
+                               "count": previous.get("count"), "lastOk": previous.get("lastOk"), "error": None}
     old = {s: load(s, []) for s in KEEP_DAYS}
     with ThreadPoolExecutor(8) as pool:
-        jobs = {f[0]: pool.submit(fetch_feed, f) for f in FEEDS}
+        jobs = {f[0]: pool.submit(fetch_feed, f) for f in feeds}
     fresh = {s: [] for s in KEEP_DAYS}
-    for feed in FEEDS:
+    for feed in feeds:
         fid, publisher, section, category, url, _ = feed
         try:
             items = jobs[fid].result()

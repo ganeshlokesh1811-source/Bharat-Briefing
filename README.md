@@ -12,6 +12,15 @@ python3 tracker/fetch.py
 
 Then open `docs/index.html`. The first run downloads about three years of index data and takes a few minutes.
 
+## Update the Substack newsletters
+
+Substack refuses GitHub's servers, so run this on your own computer whenever you want fresh articles.
+It needs Python and Git, signed in to GitHub.
+
+```bash
+python tracker/newsletters.py
+```
+
 ## Update automatically every day (GitHub, free for a public repository)
 
 1. Create a repository and push this folder to its `main` branch.

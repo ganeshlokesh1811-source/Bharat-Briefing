@@ -308,7 +308,7 @@ function savedPage() {
 }
 
 function sourcesPage() {
-  const rows = Object.values(D.status || {}).map(s => `<tr><td class="l">${esc(s.name)}</td><td class="l">${s.ok ? "✓ OK" : "✕ Failed"}</td><td>${s.count ?? "–"}</td><td>${s.lastOk ? when(s.lastOk) : "never"}</td><td class="l"><a href="${esc(s.url)}" target="_blank" rel="noopener">link</a></td></tr>`);
+  const rows = Object.values(D.status || {}).map(s => `<tr><td class="l">${esc(s.name)}</td><td class="l">${s.manual ? "Updated from your computer" : s.ok ? "✓ OK" : "✕ Failed"}</td><td>${s.count ?? "–"}</td><td>${s.lastOk ? when(s.lastOk) : "never"}</td><td class="l"><a href="${esc(s.url)}" target="_blank" rel="noopener">link</a></td></tr>`);
   const groups = {};
   for (const [g, name, url] of D.meta?.directory || []) (groups[g] ||= []).push(`<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a></li>`);
   return `<h2>Automatic sources</h2><div class="card scroll"><table><tr><th>Source</th><th class="l">Last run</th><th>Items</th><th>Last success</th><th class="l">URL</th></tr>${rows.join("")}</table></div>
