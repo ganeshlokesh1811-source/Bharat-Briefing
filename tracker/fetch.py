@@ -328,12 +328,9 @@ def update_rates(status):
 
 
 FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}&cosd=2000-01-01"
-BIS = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.IN/all?startPeriod=2000-01-01&format=csv"
 
 # key -> (title, publisher, download URL, page to cite, date column, value column)
 HISTORY = {
-    "repo": ("Policy repo rate %", "BIS central bank policy rates", BIS,
-             "https://data.bis.org/topics/CBPOL", "TIME_PERIOD", "OBS_VALUE"),
     **{key: (title, f"FRED {code}", FRED.format(code), f"https://fred.stlouisfed.org/series/{code}",
              "observation_date", code)
        for key, title, code in [
@@ -353,6 +350,61 @@ def download(url):
                           check=True, capture_output=True, timeout=200).stdout
 
 
+RBI = "https://www.rbi.org.in/Scripts/"
+HANDBOOK = RBI + "AnnualPublications.aspx?head=Handbook%20of%20Statistics%20on%20Indian%20Economy"
+
+
+def page_text(fragment):
+    fragment = re.sub(r"<script.*?</script>|<style.*?</style>", "", fragment, flags=re.S)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def rbi_page(url):
+    return get(url).decode("utf-8", "replace")
+
+
+def repo_history():
+    """Every repo rate change: the RBI Handbook table, then the policy statements issued after it."""
+    link = re.search(r"PublicationsView\.aspx\?id=(\d+)[^>]*>[^<]*Major Monetary Policy Rates", rbi_page(HANDBOOK))
+    if not link:
+        raise ValueError("policy rate table not found in the RBI Handbook")
+    table_url = f"{RBI}PublicationsView.aspx?id={link.group(1)}"
+    changes, table_end = {}, ""
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", rbi_page(table_url), flags=re.S | re.I):
+        cells = [page_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, flags=re.S | re.I)]
+        if len(cells) < 8 or not re.fullmatch(r"\d\d-\d\d-\d{4}", cells[0]):
+            continue
+        day = datetime.strptime(cells[0], "%d-%m-%Y").date().isoformat()
+        table_end = max(table_end, day)
+        rate = num(cells[2])  # columns: date, bank rate, repo, ...
+        if rate is not None:
+            changes[day] = rate
+    if not changes:
+        raise ValueError("no rows read from the RBI policy rate table")
+
+    index = rbi_page(RBI + "Annualpolicy.aspx")
+    statements = re.findall(r"<a[^>]+href=['\"]?([^'\" >]*prid=\d+)[^>]*>(.*?)</a>", index, flags=re.S)
+    for url, title in statements:
+        m = re.match(r"Governor.s Statement\W+(\w+ \d\d?, \d{4})", page_text(title))
+        if not m:
+            continue
+        day = datetime.strptime(m.group(1), "%B %d, %Y").date().isoformat()
+        if day <= table_end:
+            continue
+        decision = re.search(r"MPC[^%]{0,80}?(?:voted|decided)[^%]{0,80}?policy repo rate[^%]{0,120}?"
+                             r"(?:to|at) (\d+\.\d+) per cent", page_text(rbi_page(url)))
+        if not decision:
+            raise ValueError(f"could not read the repo rate in the statement of {day}")
+        changes[day] = float(decision.group(1))
+
+    points = []
+    for day, rate in sorted(changes.items()):
+        if not points or points[-1][1] != rate:
+            points.append([day, rate])
+    return {"title": "Policy repo rate %", "publisher": "RBI Handbook and policy statements",
+            "url": table_url, "points": points, "step": True}
+
+
 def update_history(status):
     history = load("history", {})
     for key, (title, publisher, url, page, date_col, value_col) in HISTORY.items():
@@ -366,6 +418,15 @@ def update_history(status):
             record(status, f"history_{key}", f"History · {title} ({publisher})", url, len(points))
         except Exception as e:
             record(status, f"history_{key}", f"History · {title} ({publisher})", url, error=e)
+    try:
+        repo = repo_history()
+        history["repo"] = repo
+        current = (load("rates", []) or [{}])[-1].get("repo")
+        if current is not None and repo["points"][-1][1] != current:
+            raise ValueError(f"history ends at {repo['points'][-1][1]} but the RBI home page shows {current}")
+        record(status, "history_repo", "History · Policy repo rate (RBI)", repo["url"], len(repo["points"]))
+    except Exception as e:
+        record(status, "history_repo", "History · Policy repo rate (RBI)", HANDBOOK, error=e)
     save("history", history)
 
 

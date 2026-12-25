@@ -91,6 +91,17 @@ function barChart(rows, suffix = "%") {
 }
 
 /* ---------- shared pieces ---------- */
+// A rate holds until it is changed, so fill the weeks between changes to keep the time axis even
+function weekly(changes) {
+  const out = [], end = Date.parse(D.meta.updated.slice(0, 10));
+  let i = 0;
+  for (let t = Date.parse(changes[0][0]); ; t = Math.min(t + 7 * 864e5, end)) {
+    const date = new Date(t).toISOString().slice(0, 10);
+    while (i + 1 < changes.length && changes[i + 1][0] <= date) i++;
+    out.push([date, changes[i][1]]);
+    if (t >= end) return out;
+  }
+}
 const series = name => D.indices?.[name] || [];
 const since = (rows, days) => {
   if (!rows.length) return rows;
@@ -201,13 +212,13 @@ function economy() {
   const latest = D.rates?.at(-1) || {};
   const hist = key => {
     const h = D.history?.[key];
-    if (!h) return key === "repo" && latest.repo != null ? card("Policy repo rate %", `<div class="tile"><b>${fmt(latest.repo)}</b></div><p class="muted">History is not loaded: the BIS data service did not respond. It is retried on every update.</p>`,
-      `${day(latest.date)} · ${srcLink("https://www.rbi.org.in/", "RBI")}`) : "";
+    if (!h) return "";
     const last = h.points.at(-1);
-    const rows = state.years ? since(h.points, state.years * 365) : h.points;
+    const all = h.step ? weekly(h.points) : h.points;
+    const rows = state.years ? since(all, state.years * 365) : all;
     const now = latest[key] != null && key !== "gs10" ? ` · RBI shows ${fmt(latest[key])} on ${day(latest.date)}` : "";
     return card(esc(h.title), `<div class="tile"><b>${fmt(last[1])}</b></div>` + lineChart([{name: h.title, color: "var(--s1)", points: rows}], {height: 190}),
-      `Latest in series ${day(last[0])}${now} · ${srcLink(h.url, h.publisher)}`);
+      `${h.step ? "Last changed" : "Latest in series"} ${day(last[0])}${now} · ${srcLink(h.url, h.publisher)}`);
   };
   const ranges = [[1, "1Y"], [5, "5Y"], [10, "10Y"], [0, "All"]];
   return `<h2>Rates and currency</h2><div class="controls">${ranges.map(r => `<button data-years="${r[0]}" class="${state.years === r[0] ? "on" : ""}">${r[1]}</button>`).join("")}</div>
