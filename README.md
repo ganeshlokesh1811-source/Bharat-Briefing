@@ -1,1 +1,45 @@
-# Bharat-Briefing
+# Bharat Briefing
+
+A static website that collects Indian market and economy information from named sources.
+
+## Run it on your computer
+
+Needs Python 3.9 or newer, with nothing to install.
+
+```bash
+python3 tracker/fetch.py
+```
+
+Then open `docs/index.html`. The first run downloads about three years of index data and takes a few minutes.
+
+## Update automatically every day (GitHub, free for a public repository)
+
+1. Create a repository and push this folder to its `main` branch.
+2. Settings → Pages → Source: **GitHub Actions**.
+3. Actions → Daily update → **Run workflow**.
+
+It then runs at about 07:07 and 19:13 IST. GitHub can start scheduled runs late.
+Pages for a private repository needs a paid GitHub plan, and the published site is public on most plans.
+
+Some Indian sites refuse requests from cloud servers. After the first run, check the site's **Sources** page.
+Economic Times and Mint feeds have not been tested yet.
+
+## What is collected
+
+| Area | Source |
+|---|---|
+| Company filings | NSE RSS feeds |
+| Policy | RBI, SEBI, PIB, NSE circulars, BSE notices |
+| News and opinion | Economic Times, Mint, Business Standard RSS (headline, short summary, link) |
+| Indices, valuations, breadth, deals | NSE daily files |
+| Rates and currency | RBI home page |
+| Long-run macro | World Bank |
+
+Add an RSS source by adding one line to `tracker/sources.py`.
+
+## Limits
+
+- End-of-day data, not live prices.
+- FII/DII flows are linked, not collected: NSE has no stable file for them.
+- Monthly CPI, IIP, GST and trade figures arrive as PIB headlines, not as charts.
+- Saved items, notes and the watchlist live in your browser. Use **Export backup**.

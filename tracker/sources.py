@@ -1,0 +1,75 @@
+"""Every source the tracker reads. Add an RSS feed by adding one line to FEEDS."""
+
+NSE_RSS = "https://nsearchives.nseindia.com/content/RSS/{}.xml"
+ET = "https://economictimes.indiatimes.com/{}.cms"
+
+# (id, publisher, section, category, url, official)
+FEEDS = [
+    # Company filings
+    ("nse_ann", "NSE", "filings", "Announcements", NSE_RSS.format("Online_announcements"), True),
+    ("nse_results", "NSE", "filings", "Financial results", NSE_RSS.format("Financial_Results"), True),
+    ("nse_board", "NSE", "filings", "Board meetings", NSE_RSS.format("Board_Meetings"), True),
+    ("nse_actions", "NSE", "filings", "Corporate actions", NSE_RSS.format("Corporate_action"), True),
+    ("nse_insider", "NSE", "filings", "Insider trading", NSE_RSS.format("Insider_Trading"), True),
+    ("nse_sast", "NSE", "filings", "Takeover disclosures", NSE_RSS.format("Sast_Regulation29"), True),
+    ("nse_buyback", "NSE", "filings", "Buybacks", NSE_RSS.format("Daily_Buyback"), True),
+    ("nse_offer", "NSE", "filings", "Offer documents", NSE_RSS.format("Offer_Documents"), True),
+    ("nse_shp", "NSE", "filings", "Shareholding", NSE_RSS.format("Shareholding_Pattern"), True),
+    ("nse_annual", "NSE", "filings", "Annual reports", NSE_RSS.format("Annual_Reports"), True),
+    # Regulators and government
+    ("rbi_press", "RBI", "policy", "RBI press releases", "https://www.rbi.org.in/pressreleases_rss.xml", True),
+    ("rbi_notif", "RBI", "policy", "RBI notifications", "https://www.rbi.org.in/notifications_rss.xml", True),
+    ("rbi_speech", "RBI", "policy", "RBI speeches", "https://www.rbi.org.in/speeches_rss.xml", True),
+    ("sebi", "SEBI", "policy", "SEBI", "https://www.sebi.gov.in/sebirss.xml", True),
+    ("pib", "PIB", "policy", "Government (PIB)", "https://www.pib.gov.in/RssMain.aspx?ModId=6&reg=3&lang=1", True),
+    ("nse_circ", "NSE", "policy", "NSE circulars", NSE_RSS.format("Circulars"), True),
+    ("bse_notice", "BSE", "policy", "BSE notices", "https://www.bseindia.com/data/xml/notices.xml", True),
+    # Media: headline, short summary and link only
+    ("et_markets", "Economic Times", "news", "Markets", ET.format("markets/rssfeeds/1977021501"), False),
+    ("et_economy", "Economic Times", "news", "Economy", ET.format("news/economy/rssfeeds/1373380680"), False),
+    ("et_opinion", "Economic Times", "news", "Opinion", ET.format("opinion/rssfeeds/897228639"), False),
+    ("mint_markets", "Mint", "news", "Markets", "https://www.livemint.com/rss/markets", False),
+    ("mint_economy", "Mint", "news", "Economy", "https://www.livemint.com/rss/economy", False),
+    ("mint_opinion", "Mint", "news", "Opinion", "https://www.livemint.com/rss/opinion", False),
+    ("bs_markets", "Business Standard", "news", "Markets", "https://www.business-standard.com/rss/markets-106.rss", False),
+    ("bs_economy", "Business Standard", "news", "Economy", "https://www.business-standard.com/rss/economy-102.rss", False),
+    ("bs_opinion", "Business Standard", "news", "Opinion", "https://www.business-standard.com/rss/opinion-105.rss", False),
+]
+
+# World Bank indicator code -> (title, unit)
+MACRO = {
+    "NY.GDP.MKTP.KD.ZG": ("Real GDP growth", "%"),
+    "FP.CPI.TOTL.ZG": ("Consumer price inflation", "%"),
+    "NY.GDP.MKTP.CD": ("GDP, current prices", "US$ tn"),
+    "NY.GDP.PCAP.CD": ("GDP per capita", "US$"),
+    "NE.GDI.FTOT.ZS": ("Gross fixed capital formation", "% of GDP"),
+    "NV.IND.MANF.ZS": ("Manufacturing value added", "% of GDP"),
+    "BN.CAB.XOKA.GD.ZS": ("Current account balance", "% of GDP"),
+    "BX.KLT.DINV.WD.GD.ZS": ("FDI net inflows", "% of GDP"),
+    "FI.RES.TOTL.CD": ("Foreign exchange reserves incl. gold", "US$ bn"),
+    "PA.NUS.FCRF": ("Exchange rate, annual average", "₹ per US$"),
+    "GC.DOD.TOTL.GD.ZS": ("Central government debt", "% of GDP"),
+    "SL.UEM.TOTL.ZS": ("Unemployment (modelled ILO)", "%"),
+}
+
+# Official pages worth a bookmark that have no machine-readable feed
+DIRECTORY = [
+    ("Official data", "RBI Database on Indian Economy", "https://data.rbi.org.in/"),
+    ("Official data", "MoSPI (GDP, CPI, IIP)", "https://www.mospi.gov.in/"),
+    ("Official data", "Union Budget", "https://www.indiabudget.gov.in/"),
+    ("Official data", "Economic Adviser (WPI, core industries)", "https://eaindustry.nic.in/"),
+    ("Official data", "GST Council", "https://gstcouncil.gov.in/"),
+    ("Markets", "NSE FII/DII activity", "https://www.nseindia.com/reports/fii-dii"),
+    ("Markets", "NSDL FPI flows", "https://www.fpi.nsdl.co.in/"),
+    ("Markets", "BSE corporate announcements", "https://www.bseindia.com/corporates/ann.html"),
+    ("Markets", "AMFI mutual fund data", "https://www.amfiindia.com/"),
+    ("Research", "Economic Survey", "https://www.indiabudget.gov.in/economicsurvey/"),
+    ("Research", "RBI Bulletin", "https://www.rbi.org.in/Scripts/BS_ViewBulletin.aspx"),
+    ("Research", "CRISIL views", "https://www.crisil.com/en/home/our-analysis/views-and-commentaries.html"),
+    ("Research", "ICRA research", "https://www.icra.in/"),
+    ("Research", "CareEdge research", "https://www.careratings.com/"),
+    ("Research", "India Ratings", "https://www.indiaratings.co.in/"),
+    ("Research", "NIPFP", "https://www.nipfp.org.in/"),
+    ("Research", "ICRIER", "https://icrier.org/"),
+    ("Research", "Ideas for India", "https://www.ideasforindia.in/"),
+]

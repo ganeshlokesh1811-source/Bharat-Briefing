@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""Collect the day's data into docs/data/. Standard library only.
+
+A source that fails keeps its previous data and is marked on the Sources page.
+"""
+import csv
+import hashlib
+import html
+import io
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+
+from sources import DIRECTORY, FEEDS, MACRO
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "docs" / "data"
+IST = timezone(timedelta(hours=5, minutes=30))
+NOW = datetime.now(IST)
+UA = "Mozilla/5.0 (compatible; BharatBriefing/1.0; personal research)"
+
+INDEX_HISTORY_DAYS = int(os.environ.get("INDEX_HISTORY_DAYS", 1100))
+BREADTH_HISTORY_DAYS = int(os.environ.get("BREADTH_HISTORY_DAYS", 180))
+KEEP_DAYS = {"filings": 30, "policy": 180, "news": 45}
+
+INDICES = [
+    "Nifty 50", "Nifty Next 50", "Nifty 500", "NIFTY Midcap 100", "NIFTY Smallcap 100",
+    "Nifty Bank", "Nifty Financial Services", "Nifty IT", "Nifty Auto", "Nifty Pharma",
+    "Nifty FMCG", "Nifty Metal", "Nifty Energy", "Nifty Realty", "Nifty PSU Bank",
+    "Nifty Private Bank", "Nifty Media", "Nifty Oil & Gas", "Nifty Consumer Durables",
+    "Nifty Infrastructure", "Nifty India Defence", "India VIX",
+]
+
+
+def get(url, tries=3):
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404 or attempt == tries - 1:
+                raise
+        except OSError:
+            if attempt == tries - 1:
+                raise
+        time.sleep(2 * (attempt + 1))
+
+
+def load(name, default):
+    path = DATA / f"{name}.json"
+    return json.loads(path.read_text()) if path.exists() else default
+
+
+def save(name, obj):
+    DATA.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    (DATA / f"{name}.json").write_text(text)
+
+
+def num(value):
+    try:
+        return float(str(value).replace(",", "").strip())
+    except ValueError:
+        return None
+
+
+def clean(text, limit=320):
+    text = html.unescape(re.sub(r"<[^>]+>", " ", html.unescape(text or "")))
+    text = re.sub(r"\s+", " ", text).strip()
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def parse_date(text):
+    text = (text or "").strip()
+    for fmt in ("%d-%b-%Y %H:%M:%S", "%d-%b-%Y %H:%M", "%a, %d %b %Y %H:%M:%S", "%d %b, %Y %z"):
+        try:
+            parsed = datetime.strptime(text, fmt)
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=IST)
+        except ValueError:
+            pass
+    try:
+        parsed = parsedate_to_datetime(text)
+        return (parsed if parsed.tzinfo else parsed.replace(tzinfo=IST)).astimezone(IST)
+    except (TypeError, ValueError):
+        pass
+    try:
+        return datetime.fromisoformat(text).astimezone(IST)
+    except ValueError:
+        return None
+
+
+# ---------- news, filings and policy ----------
+
+def parse_feed(raw):
+    raw = raw.lstrip(b"\xef\xbb\xbf \r\n\t")
+    if b"<!DOCTYPE" in raw[:2000] or b"<!ENTITY" in raw:
+        raise ValueError("not an RSS feed (HTML page or entity declarations)")
+    root = ET.fromstring(raw)
+    for item in root.iter("item"):
+        yield {child.tag.split("}")[-1]: (child.text or "") for child in item}
+
+
+def fetch_feed(feed):
+    fid, publisher, section, category, url, official = feed
+    out = []
+    for raw in parse_feed(get(url)):
+        link = raw.get("link", "").strip().replace("nseindia.in/", "nseindia.com/")
+        title = clean(raw.get("title"), 220)
+        if not title or not link.startswith(("http://", "https://")):
+            continue
+        summary = clean(raw.get("description"))
+        when = parse_date(raw.get("pubDate") or raw.get("date"))
+        # Several NSE feeds reuse one landing-page link, so the text is part of the id
+        uid = hashlib.sha1(f"{fid}|{link}|{title}|{summary}".encode()).hexdigest()[:14]
+        out.append({
+            "id": uid, "feed": fid, "src": publisher, "cat": category, "title": title,
+            "summary": "" if summary == title else summary, "link": link,
+            "date": (when or NOW).isoformat(timespec="seconds"), "official": official,
+        })
+        if not when:
+            out[-1]["undated"] = True  # shown with the time it was first seen
+    return out
+
+
+def update_feeds(status):
+    old = {s: load(s, []) for s in KEEP_DAYS}
+    with ThreadPoolExecutor(8) as pool:
+        jobs = {f[0]: pool.submit(fetch_feed, f) for f in FEEDS}
+    fresh = {s: [] for s in KEEP_DAYS}
+    for feed in FEEDS:
+        fid, publisher, section, category, url, _ = feed
+        try:
+            items = jobs[fid].result()
+            fresh[section] += items
+            record(status, fid, f"{publisher} · {category}", url, len(items))
+        except Exception as e:
+            record(status, fid, f"{publisher} · {category}", url, error=e)
+    for section, days in KEEP_DAYS.items():
+        merged = {i["id"]: i for i in old[section]}
+        for item in fresh[section]:
+            if item.get("undated") and item["id"] in merged:
+                item["date"] = merged[item["id"]]["date"]
+            merged[item["id"]] = item
+        cutoff = (NOW - timedelta(days=days)).isoformat()
+        items = sorted(merged.values(), key=lambda i: i["date"], reverse=True)
+        save(section, [i for i in items if i["date"] >= cutoff][:6000])
+
+
+def record(status, sid, name, url, count=None, error=None):
+    previous = status.get(sid, {})
+    ok = error is None
+    status[sid] = {
+        "name": name, "url": url, "ok": ok, "count": count,
+        "lastOk": NOW.isoformat(timespec="minutes") if ok else previous.get("lastOk"),
+        "error": None if ok else f"{type(error).__name__}: {error}"[:160],
+    }
+    print(("ok   " if ok else "FAIL ") + name + ("" if ok else f"  {error}"), file=sys.stderr)
+
+
+# ---------- daily exchange files ----------
+
+def weekdays_back(days):
+    for offset in range(days, -1, -1):
+        day = NOW.date() - timedelta(days=offset)
+        if day.weekday() < 5 or (NOW.date() - day).days < 10:  # include special sessions
+            yield day
+
+
+def fetch_days(url_template, days, have, parse, holidays):
+    """Download the missing daily files; returns {iso_date: parsed}."""
+    todo = [d for d in weekdays_back(days)
+            if d.isoformat() not in have and d.isoformat() not in holidays]
+
+    def one(day):
+        try:
+            return day, parse(get(url_template.format(day.strftime("%d%m%Y"))).decode("utf-8-sig"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and (NOW.date() - day).days > 7:
+                holidays.add(day.isoformat())
+            elif e.code != 404:
+                print(f"     {day}: HTTP {e.code}", file=sys.stderr)
+        except OSError as e:
+            print(f"     {day}: {e}", file=sys.stderr)
+        return day, None
+
+    with ThreadPoolExecutor(4) as pool:
+        return {d.isoformat(): p for d, p in pool.map(one, todo) if p}
+
+
+def parse_indices(text):
+    rows = {}
+    for r in csv.DictReader(io.StringIO(text)):
+        name = r["Index Name"].strip()
+        if name in INDICES:
+            rows[name] = [num(r["Closing Index Value"]), num(r["Change(%)"]),
+                          num(r["P/E"]), num(r["P/B"]), num(r["Div Yield"])]
+    return rows
+
+
+def update_indices(status, holidays):
+    url = "https://archives.nseindia.com/content/indices/ind_close_all_{}.csv"
+    series = load("indices", {})
+    have = {row[0] for rows in series.values() for row in rows}
+    try:
+        for day, rows in sorted(fetch_days(url, INDEX_HISTORY_DAYS, have, parse_indices, holidays).items()):
+            for name, values in rows.items():
+                series.setdefault(name, []).append([day, *values])
+        if not series:
+            raise ValueError("no index files downloaded")
+        for rows in series.values():
+            rows.sort()
+        save("indices", series)
+        record(status, "nse_indices", "NSE · Index closes and valuations", url.format("DDMMYYYY"), len(series))
+    except Exception as e:
+        record(status, "nse_indices", "NSE · Index closes and valuations", url.format("DDMMYYYY"), error=e)
+
+
+def parse_bhav(text):
+    stocks = []
+    for r in csv.DictReader(io.StringIO(text), skipinitialspace=True):
+        if r.get("SERIES") != "EQ":
+            continue
+        close, prev = num(r["CLOSE_PRICE"]), num(r["PREV_CLOSE"])
+        turnover = num(r["TURNOVER_LACS"]) or 0
+        if close and prev:
+            stocks.append([r["SYMBOL"], close, round((close / prev - 1) * 100, 2),
+                           round(turnover / 100, 1), num(r.get("DELIV_PER"))])
+    return stocks
+
+
+def update_breadth(status, holidays):
+    url = "https://archives.nseindia.com/products/content/sec_bhavdata_full_{}.csv"
+    breadth = load("breadth", [])
+    have = {row[0] for row in breadth}
+    try:
+        days = fetch_days(url, BREADTH_HISTORY_DAYS, have, parse_bhav, holidays)
+        for day, stocks in days.items():
+            breadth.append([day,
+                            sum(s[2] > 0 for s in stocks), sum(s[2] < 0 for s in stocks),
+                            sum(s[2] == 0 for s in stocks),
+                            round(sum(s[3] for s in stocks))])
+        breadth.sort()
+        if not breadth:
+            raise ValueError("no price files downloaded")
+        save("breadth", breadth)
+        if days and max(days) == breadth[-1][0]:
+            stocks = days[max(days)]
+            liquid = [s for s in stocks if s[3] >= 10]  # at least ₹10 crore traded
+            save("movers", {
+                "date": max(days),
+                "gainers": sorted(liquid, key=lambda s: -s[2])[:15],
+                "losers": sorted(liquid, key=lambda s: s[2])[:15],
+                "active": sorted(stocks, key=lambda s: -s[3])[:15],
+            })
+        record(status, "nse_bhav", "NSE · Daily price file", url.format("DDMMYYYY"), len(breadth))
+    except Exception as e:
+        record(status, "nse_bhav", "NSE · Daily price file", url.format("DDMMYYYY"), error=e)
+
+
+def update_deals(status):
+    deals = load("deals", [])
+    seen = {tuple(d) for d in deals}
+    for kind in ("bulk", "block"):
+        url = f"https://archives.nseindia.com/content/equities/{kind}.csv"
+        try:
+            count = 0
+            for r in csv.reader(io.StringIO(get(url).decode("utf-8-sig"))):
+                if len(r) < 7 or r[0] == "Date":
+                    continue
+                try:
+                    day = datetime.strptime(r[0].strip(), "%d-%b-%Y").date().isoformat()
+                except ValueError:
+                    continue
+                row = (day, kind, r[1], r[3], r[4], num(r[5]), num(r[6]))
+                count += 1
+                if row not in seen:
+                    seen.add(row)
+                    deals.append(list(row))
+            record(status, f"nse_{kind}", f"NSE · {kind.title()} deals", url, count)
+        except Exception as e:
+            record(status, f"nse_{kind}", f"NSE · {kind.title()} deals", url, error=e)
+    cutoff = (NOW.date() - timedelta(days=30)).isoformat()
+    save("deals", sorted((d for d in deals if d[0] >= cutoff), reverse=True))
+
+
+# ---------- rates and macro ----------
+
+RATE_PATTERNS = {
+    "repo": r"Policy Repo Rate\s*:\s*([\d.]+)%",
+    "sdf": r"Standing Deposit Facility Rate\s*:\s*([\d.]+)%",
+    "msf": r"Marginal Standing Facility Rate\s*:\s*([\d.]+)%",
+    "crr": r"CRR\s*:\s*([\d.]+)%",
+    "slr": r"SLR\s*:\s*([\d.]+)%",
+    "usdinr": r"INR / 1 USD\s*:\s*([\d.]+)",
+    "eurinr": r"INR / 1 EUR\s*:\s*([\d.]+)",
+    "gs10": r"GS 2036\s*:\s*([\d.]+)%",
+    "tbill91": r"91 day T-bills\s*:\s*([\d.]+)%",
+}
+
+
+def update_rates(status):
+    url = "https://www.rbi.org.in/"
+    history = load("rates", [])
+    try:
+        page = get(url).decode("utf-8", "replace")
+        page = re.sub(r"<script.*?</script>|<style.*?</style>", "", page, flags=re.S)
+        text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page)))
+        found = {k: float(m.group(1)) for k, p in RATE_PATTERNS.items() if (m := re.search(p, text))}
+        if "repo" not in found:
+            raise ValueError("rate table not found; the RBI home page layout may have changed")
+        today = NOW.date().isoformat()
+        history = [h for h in history if h["date"] != today] + [{"date": today, **found}]
+        save("rates", history)
+        record(status, "rbi_rates", "RBI · Current rates", url, len(found))
+    except Exception as e:
+        record(status, "rbi_rates", "RBI · Current rates", url, error=e)
+
+
+def update_macro(status):
+    macro = load("macro", {})
+    base = "https://api.worldbank.org/v2/country/IND/indicator/{}?format=json&per_page=80"
+    errors, count = None, 0
+    for code, (title, unit) in MACRO.items():
+        try:
+            rows = json.loads(get(base.format(code)))[1]
+            scale = {"US$ tn": 1e12, "US$ bn": 1e9}.get(unit, 1)
+            points = sorted([int(r["date"]), round(r["value"] / scale, 3)]
+                            for r in rows if r["value"] is not None and int(r["date"]) >= 2000)
+            if points:
+                macro[code] = {"title": title, "unit": unit, "points": points,
+                               "url": f"https://data.worldbank.org/indicator/{code}?locations=IN"}
+                count += 1
+        except Exception as e:
+            errors = e
+    save("macro", macro)
+    record(status, "worldbank", "World Bank · Macro indicators", "https://api.worldbank.org/",
+           count, errors if count == 0 else None)
+
+
+def bundle():
+    """One script file, so the site also works when opened straight from disk."""
+    names = ["filings", "policy", "news", "indices", "breadth", "movers", "deals",
+             "rates", "macro", "status", "meta"]
+    data = {n: load(n, None) for n in names}
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    (DATA / "bundle.js").write_text(f"window.DATA={text};\n")
+
+
+def main():
+    DATA.mkdir(parents=True, exist_ok=True)
+    status = load("status", {})
+    holidays = set(load("holidays", []))
+    update_feeds(status)
+    update_indices(status, holidays)
+    update_breadth(status, set(holidays))
+    update_deals(status)
+    update_rates(status)
+    update_macro(status)
+    save("holidays", sorted(holidays))
+    save("status", status)
+    save("meta", {"updated": NOW.isoformat(timespec="minutes"), "directory": DIRECTORY})
+    bundle()
+    ok = sum(s["ok"] for s in status.values())
+    print(f"{ok}/{len(status)} sources updated", file=sys.stderr)
+    if ok == 0:
+        sys.exit("every source failed")
+
+
+if __name__ == "__main__":
+    main()
