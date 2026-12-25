@@ -63,13 +63,13 @@ def get(url, tries=3):
 
 def load(name, default):
     path = DATA / f"{name}.json"
-    return json.loads(path.read_text()) if path.exists() else default
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
 def save(name, obj):
     DATA.mkdir(parents=True, exist_ok=True)
     text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-    (DATA / f"{name}.json").write_text(text)
+    (DATA / f"{name}.json").write_text(text, encoding="utf-8")
 
 
 def num(value):
@@ -608,7 +608,7 @@ def bundle():
              "rates", "history", "companies", "brokers", "macro", "status", "meta"]
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    (DATA / "bundle.js").write_text(f"window.DATA={text};\n")
+    (DATA / "bundle.js").write_text(f"window.DATA={text};\n", encoding="utf-8")
 
 
 def main():
