@@ -18,7 +18,7 @@ const BROKER = (D.brokers || []).map(([date, company, broker, action, price, tar
   link, src: broker, cat: "Broker report", date: date + "T12:00:00+05:30"}));
 const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || []), ...BROKER];
 const BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", kind: "broker", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
+const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", kind: "deep", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
 
 /* ---------- charts ---------- */
 const charts = [];
@@ -240,7 +240,8 @@ function policyPage() {
 const pageItems = () => page() === "policy" ? policyItems() : page() === "research" ? researchItems() : D[page()] || [];
 
 /* ---------- research: what was written about which company or sector ---------- */
-const RESEARCH_CATS = ["Economists & newsletters", "Fund house views", "Videos"];
+const DEEP = "Company and sector research";
+const RESEARCH_CATS = [DEEP, "Economists & newsletters", "Fund house views", "Videos"];
 const COMPANY_DOC = /investor presentation|analysts?\b.*\bmeet|institutional investor|con\.? ?call|transcript|credit rating/i;
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const NAMES = Object.entries(D.companies || {}).filter(([, c]) => c[1])
@@ -249,8 +250,9 @@ const found = {};
 const mentions = i => found[i.id] ||= NAMES.filter(n => n.re.test(`${i.title} ${i.summary}`));
 const sectorsOf = i => new Set([...mentions(i).map(n => n.sector), i.sector].filter(s => s && s !== "Other"));
 const KINDS = {
+  deep: ["Company and sector research", () => (D.news || []).filter(i => i.cat === DEEP)],
   broker: ["Broker reports", () => BROKER],
-  views: ["Research and views", () => (D.news || []).filter(i => RESEARCH_CATS.includes(i.cat))],
+  views: ["Views and outlook", () => (D.news || []).filter(i => i.cat !== DEEP && RESEARCH_CATS.includes(i.cat))],
   news: ["Company news and columns", () => (D.news || []).filter(i => !RESEARCH_CATS.includes(i.cat) && mentions(i).length)],
   docs: ["Company documents", () => (D.filings || []).filter(i => COMPANY_DOC.test(`${i.title} ${i.summary}`))],
 };

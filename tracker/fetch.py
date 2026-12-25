@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -34,7 +35,7 @@ UA = "Mozilla/5.0 (compatible; BharatBriefing/1.0; personal research)"
 INDEX_HISTORY_DAYS = int(os.environ.get("INDEX_HISTORY_DAYS", 1100))
 BREADTH_HISTORY_DAYS = int(os.environ.get("BREADTH_HISTORY_DAYS", 180))
 KEEP_DAYS = {"filings": 30, "policy": 180, "news": 45}
-LONG_LIVED = ("Economists & newsletters", "Fund house views")
+LONG_LIVED = ("Economists & newsletters", "Fund house views", "Company and sector research")
 
 INDICES = [
     "Nifty 50", "Nifty Next 50", "Nifty 500", "NIFTY Midcap 100", "NIFTY Smallcap 100",
@@ -212,11 +213,19 @@ def update_brokers(status):
         record(status, "bs_brokers", "Business Standard · Broker reports", url, error=e)
 
 
+SUBSTACK_TURN = threading.Lock()
+
+
 def fetch_feed(feed):
     fid, publisher, section, category, url, official = feed
     out = []
     special = {"dsp": lambda: dsp_items(get(url)), "absl": lambda: absl_items(get(url), url),
                "icici": lambda: icici_items(url)}
+    if ".substack.com" in url:
+        with SUBSTACK_TURN:
+            time.sleep(2)
+            raw_feed = get(url)
+        special[fid] = lambda: parse_feed(raw_feed)
     for raw in (special[fid]() if fid in special else parse_feed(get(url))):
         link = raw.get("link", "").strip().replace("nseindia.in/", "nseindia.com/")
         title = clean(raw.get("title"), 220)

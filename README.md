@@ -33,6 +33,7 @@ Economic Times and Mint feeds have not been tested yet.
 | News and opinion | Economic Times, Mint, Business Standard RSS (headline, short summary, link) |
 | Economists and newsletters | The Leap Journal, Mostly Economics, The Daily Brief, Finshots, Tessellatum, Capitalmind, Aswath Damodaran, Data For India |
 | Fund house views | DSP, Aditya Birla Sun Life and ICICI Prudential (debt) outlooks |
+| Company and sector research | 13 Substack newsletters, listed in `tracker/sources.py` |
 | Broker research | Business Standard research report listing (links to each broker's PDF) |
 | Video | YouTube channel feeds |
 | Indices, valuations, breadth, deals | NSE daily files |

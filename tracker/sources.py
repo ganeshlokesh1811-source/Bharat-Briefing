@@ -5,6 +5,8 @@ ET = "https://economictimes.indiatimes.com/{}.cms"
 
 BLOGS = "Economists & newsletters"
 YOUTUBE = "https://www.youtube.com/feeds/videos.xml?"
+RESEARCH = "Company and sector research"
+SUBSTACK = "https://{}.substack.com/feed"
 
 # (id, publisher, section, category, url, official)
 FEEDS = [
@@ -46,6 +48,20 @@ FEEDS = [
     ("capitalmind", "Capitalmind", "news", BLOGS, "https://capitalmind.in/rss.xml", False),
     ("damodaran", "Aswath Damodaran (blog)", "news", BLOGS, "https://aswathdamodaran.blogspot.com/feeds/posts/default", False),
     ("dataforindia", "Data For India", "news", BLOGS, "https://www.dataforindia.com/rss/", False),
+    # Company and sector research newsletters
+    ("angelone", "Capital Letters by Angel One", "news", RESEARCH, SUBSTACK.format("capitallettersangelone"), False),
+    ("soic", "Insights with SOIC", "news", RESEARCH, SUBSTACK.format("soic"), False),
+    ("nineone", "Nine One Capital", "news", RESEARCH, SUBSTACK.format("91capital"), False),
+    ("dhruva", "Dhruva's Newsletter", "news", RESEARCH, SUBSTACK.format("dhruva"), False),
+    ("scientific", "Scientific Investing", "news", RESEARCH, SUBSTACK.format("scientificinvesting"), False),
+    ("niveshgyaan", "Prashant Agarwal (NiveshGyaan)", "news", RESEARCH, SUBSTACK.format("prashantagarwal"), False),
+    ("quantindia", "Quant India", "news", RESEARCH, SUBSTACK.format("quantindia"), False),
+    ("capitalquill", "Capital Quill", "news", RESEARCH, SUBSTACK.format("capitalquill"), False),
+    ("stockedge", "StockEdge Explains", "news", RESEARCH, SUBSTACK.format("stockedgestockanalytics"), False),
+    ("financelens", "The Finance Lens", "news", RESEARCH, SUBSTACK.format("theequityecho"), False),
+    ("moneyorder", "Money Order News", "news", RESEARCH, SUBSTACK.format("moneyordernews"), False),
+    ("mispriced", "Mispriced India", "news", RESEARCH, SUBSTACK.format("mispricedindia"), False),
+    ("equityessence", "Equity Essence India", "news", RESEARCH, SUBSTACK.format("equityessenceindia"), False),
     # Fund houses (read by special parsers in fetch.py)
     ("absl", "Aditya Birla Sun Life MF", "news", "Fund house views", "https://mutualfund.adityabirlacapital.com/abslamc-knowledge-centre/monthly-outlook", False),
     ("icici", "ICICI Prudential MF", "news", "Fund house views", "https://www.icicipruamc.com/blob/knowledgecentre/general-material/market-outlook/monthly/", False),
@@ -66,6 +82,7 @@ FEED_FLAGS = {
     "et_markets": {"trusted": True}, "mint_markets": {"trusted": True}, "bs_markets": {"trusted": True},
     **{f: {"trusted": True} for f in ("leap", "mostlyecon", "dailybrief", "finshots", "tessellatum", "dsp",
                                    "capitalmind", "damodaran", "dataforindia", "absl", "icici",
+                                   "angelone", "soic", "nineone", "dhruva", "scientific", "niveshgyaan", "quantindia", "capitalquill", "stockedge", "financelens", "moneyorder", "mispriced", "equityessence",
                                    "yt_marcellus", "yt_soic", "yt_cfa", "yt_damodaran", "yt_netra")},
 }
 

@@ -153,7 +153,7 @@ def tag(item):
         item.pop(key, None)
     item["routine"] = bool(ROUTINE.search(title))
     official_body = item["src"] in ("RBI", "SEBI", "PIB")
-    item["change"] = (not item["routine"] and item["cat"] not in ("Opinion", "Economists & newsletters", "Fund house views", "Videos") and bool(CHANGE.search(text))
+    item["change"] = (not item["routine"] and item["cat"] not in ("Opinion", "Economists & newsletters", "Fund house views", "Videos", "Company and sector research") and bool(CHANGE.search(text))
                       and (official_body or bool(ACTOR.search(text))))
     if item["routine"]:
         return item
