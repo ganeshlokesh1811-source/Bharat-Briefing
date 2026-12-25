@@ -13,7 +13,7 @@ const store = {
 
 const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || [])];
 const BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
+const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", kind: "views", industry: "All", q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
 
 /* ---------- charts ---------- */
 const charts = [];
@@ -206,7 +206,7 @@ function feedPage(items, {filings = false} = {}) {
 }
 function fillResults(items) {
   const q = state.q.toLowerCase();
-  const hit = items.filter(i => (page() === "policy" ? inView(i) : state.cat === "All" || i.cat === state.cat) && (state.src === "All" || i.src === state.src)
+  const hit = items.filter(i => (page() === "policy" ? inView(i) : page() === "research" ? inResearch(i) : state.cat === "All" || i.cat === state.cat) && (state.src === "All" || page() === "research" || i.src === state.src)
     && (!q || (i.title + " " + i.summary).toLowerCase().includes(q)) && (!state.watchOnly || watched(i.title)));
   $("#results").innerHTML = `<div class="muted small">${hit.length} items</div>` + list(hit.slice(0, state.limit), "No matches.")
     + (hit.length > state.limit ? `<button id="more">Show more</button>` : "");
@@ -229,7 +229,37 @@ function policyPage() {
   <p class="muted small">Sectors and companies are matched by keywords and NSE's industry list. They show who is exposed, not whether the change helps or hurts them; read the source.</p>
   <div class="card" id="results"></div>`;
 }
-const pageItems = () => page() === "policy" ? policyItems() : D[page()] || [];
+const pageItems = () => page() === "policy" ? policyItems() : page() === "research" ? researchItems() : D[page()] || [];
+
+/* ---------- research: what was written about which company or sector ---------- */
+const RESEARCH_CATS = ["Economists & newsletters", "Fund house views", "Videos"];
+const COMPANY_DOC = /investor presentation|analysts?\b.*\bmeet|institutional investor|con\.? ?call|transcript|credit rating/i;
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const NAMES = Object.entries(D.companies || {}).filter(([, c]) => c[1])
+  .map(([symbol, c]) => ({name: c[0], sector: c[1], re: new RegExp(`(^|[^A-Za-z])${escapeRe(c[0])}(?![A-Za-z])`, "i")}));
+const found = {};
+const mentions = i => found[i.id] ||= NAMES.filter(n => n.re.test(`${i.title} ${i.summary}`));
+const sectorsOf = i => new Set([...mentions(i).map(n => n.sector), i.sector].filter(s => s && s !== "Other"));
+const KINDS = {
+  views: ["Research and views", () => (D.news || []).filter(i => RESEARCH_CATS.includes(i.cat))],
+  news: ["Company news and columns", () => (D.news || []).filter(i => !RESEARCH_CATS.includes(i.cat) && mentions(i).length)],
+  docs: ["Company documents", () => (D.filings || []).filter(i => COMPANY_DOC.test(`${i.title} ${i.summary}`))],
+};
+const researchItems = () => KINDS[state.kind][1]();
+const inResearch = i => (state.industry === "All" || sectorsOf(i).has(state.industry)) && (!state.watchOnly || watched(`${i.title} ${i.summary}`));
+
+function researchPage() {
+  const industries = ["All", ...[...new Set(researchItems().flatMap(i => [...sectorsOf(i)]))].sort()];
+  if (!industries.includes(state.industry)) industries.push(state.industry);
+  const links = (D.meta?.directory || []).filter(d => ["Fund house views", "Economists and research", "On X", "Research"].includes(d[0]));
+  return `<div class="controls">${Object.entries(KINDS).map(([k, v]) => `<button data-kind="${k}" class="${state.kind === k ? "on" : ""}">${v[0]}</button>`).join("")}</div>
+  <div class="controls"><input type="search" id="q" placeholder="Search a company, sector or topic" value="${esc(state.q)}">
+    <select id="industry" aria-label="Sector">${industries.map(s => `<option ${s === state.industry ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+    <button id="watchonly" class="${state.watchOnly ? "on" : ""}">Watchlist only</button></div>
+  <div class="card" id="results"></div>
+  <h2>Read at the source</h2><div class="card"><ul>${links.map(d => `<li><a href="${esc(d[2])}" target="_blank" rel="noopener">${esc(d[1])}</a> <span class="muted small">${esc(d[0])}</span></li>`).join("")}</ul>
+  <div class="muted small">Save any report, post or video you find with Saved → Add your own link.</div></div>`;
+}
 
 function economy() {
   const year = y => String(y);
@@ -278,6 +308,7 @@ const PAGES = {
   overview: ["Overview", overview], markets: ["Markets", markets],
   filings: ["Company filings", () => feedPage(D.filings || [], {filings: true})],
   policy: ["Policy by sector", policyPage],
+  research: ["Research", researchPage],
   news: ["News & opinion", () => feedPage(D.news || [])],
   economy: ["Economy", economy], saved: ["Saved", savedPage], sources: ["Sources", sourcesPage],
 };
@@ -288,7 +319,7 @@ function render() {
   charts.length = 0; tip();
   $("#nav").innerHTML = Object.entries(PAGES).map(([k, v]) => `<a href="#${k}" class="${k === p ? "on" : ""}">${v[0]}</a>`).join("");
   $("#main").innerHTML = PAGES[p][1]();
-  if (["filings", "policy", "news"].includes(p)) fillResults(pageItems());
+  if (["filings", "policy", "news", "research"].includes(p)) fillResults(pageItems());
   drawCharts();
 }
 
@@ -304,6 +335,7 @@ document.addEventListener("click", e => {
     else { b.textContent = all[id] ? "★" : "☆"; }
   } else if (b.dataset.range) { state.range = +b.dataset.range; render(); }
   else if (b.dataset.years) { state.years = +b.dataset.years; render(); }
+  else if (b.dataset.kind) { state.kind = b.dataset.kind; state.industry = "All"; state.limit = 60; render(); }
   else if (b.dataset.sector) { state.sector = b.dataset.sector; state.limit = 60; render(); }
   else if (b.dataset.cat) { state.cat = b.dataset.cat; state.limit = 60; render(); }
   else if (b.dataset.unwatch) { store.set("watch", watch().filter(w => w !== b.dataset.unwatch)); render(); }
@@ -321,6 +353,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.id === "index") { state.index = e.target.value; render(); }
+  if (e.target.id === "industry") { state.industry = e.target.value; fillResults(pageItems()); }
   if (e.target.id === "src") { state.src = e.target.value; fillResults(pageItems()); }
   if (e.target.id === "import" && e.target.files[0]) e.target.files[0].text().then(t => {
     const d = JSON.parse(t);
@@ -338,7 +371,7 @@ document.addEventListener("submit", e => {
   }
   render();
 });
-addEventListener("hashchange", () => { Object.assign(state, {q: "", cat: "All", src: "All", sector: "changes", limit: 60}); render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { Object.assign(state, {q: "", cat: "All", src: "All", sector: "changes", industry: "All", watchOnly: false, limit: 60}); render(); scrollTo(0, 0); });
 let resizeTimer; addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 200); });
 if (D.meta) $("#updated").textContent = "Updated " + when(D.meta.updated) + " IST";
 render();
