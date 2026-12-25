@@ -38,7 +38,6 @@ FEEDS = [
     ("bs_opinion", "Business Standard", "news", "Opinion", "https://www.business-standard.com/rss/opinion-105.rss", False),
     # Economists, research blogs and newsletters
     ("leap", "The Leap Journal", "news", BLOGS, "https://blog.theleapjournal.org/feeds/posts/default", False),
-    ("anticipating", "Anticipating the Unintended", "news", BLOGS, "https://publicpolicy.substack.com/feed", False),
     ("mostlyecon", "Mostly Economics", "news", BLOGS, "https://mostlyeconomics.wordpress.com/feed/", False),
     ("dailybrief", "The Daily Brief (Zerodha)", "news", BLOGS, "https://thedailybrief.zerodha.com/feed", False),
     ("finshots", "Finshots", "news", BLOGS, "https://finshots.in/rss/", False),
@@ -48,7 +47,7 @@ FEEDS = [
 # "india_only" keeps only items that mention India (global publications)
 FEED_FLAGS = {
     "et_markets": {"trusted": True}, "mint_markets": {"trusted": True}, "bs_markets": {"trusted": True},
-    **{f: {"trusted": True} for f in ("leap", "anticipating", "mostlyecon", "dailybrief", "finshots")},
+    **{f: {"trusted": True} for f in ("leap", "mostlyecon", "dailybrief", "finshots")},
 }
 
 # World Bank indicator code -> (title, unit)
