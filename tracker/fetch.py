@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +34,7 @@ UA = "Mozilla/5.0 (compatible; BharatBriefing/1.0; personal research)"
 INDEX_HISTORY_DAYS = int(os.environ.get("INDEX_HISTORY_DAYS", 1100))
 BREADTH_HISTORY_DAYS = int(os.environ.get("BREADTH_HISTORY_DAYS", 180))
 KEEP_DAYS = {"filings": 30, "policy": 180, "news": 45}
+LONG_LIVED = ("Economists & newsletters", "Fund house views")
 
 INDICES = [
     "Nifty 50", "Nifty Next 50", "Nifty 500", "NIFTY Midcap 100", "NIFTY Smallcap 100",
@@ -124,10 +126,59 @@ def parse_feed(raw):
         yield fields
 
 
+DSP_VIEWS = re.compile(r"^(netra|converse|the navigator|5things|the report card|the transcript|tathya|neev|on record|"
+                       r"annual report nectar)", re.I)
+
+
+def dsp_items(raw):
+    """DSP embeds its document library in the page; keep the market views, not the forms and factsheets."""
+    entry = re.compile(r'"\d+":(\{"title":"(?:[^"\\]|\\.)*","meta_tags".*?"raw_file":"(?:[^"\\]|\\.)*"\})')
+    days = {}
+    for match in entry.finditer(raw.decode("utf-8", "replace")):
+        doc = json.loads(match.group(1))
+        stamp = re.search(r"/(\d{16})_", doc["raw_file"])  # upload time in microseconds
+        if stamp and DSP_VIEWS.match(doc["title"]):
+            when = datetime.fromtimestamp(int(stamp.group(1)) / 1e6, IST)
+            days.setdefault(when.date(), []).append(
+                {"title": doc["title"], "link": "https://www.dspim.com/" + urllib.parse.quote(doc["raw_file"]),
+                 "pubDate": when.isoformat()})
+    if not days:
+        raise ValueError("no documents found; the DSP page layout may have changed")
+    # A day with many uploads is the archive being re-loaded, so its dates say nothing about age
+    for docs in days.values():
+        if len(docs) <= 8:
+            yield from docs
+
+
+def update_brokers(status):
+    """Broker research reports listed by Business Standard: who said what, with the report itself."""
+    url = "https://www.business-standard.com/markets/research-report"
+    try:
+        page = get(url).decode("utf-8", "replace")
+        data = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, flags=re.S)
+        rows = json.loads(data.group(1))["props"]["pageProps"]["response2"]["data"]
+        cutoff = (NOW.date() - timedelta(days=30)).isoformat()
+        reports = []
+        for r in rows:
+            day = datetime.strptime(r["brokertips_date"], "%d/%m/%Y").date().isoformat()
+            if day >= cutoff and r.get("pdf_path"):
+                name = re.sub(r" (Ltd\.?|Limited)$", "", r.get("company_full_name") or r["company_name"])
+                reports.append([day, name, r["broker_name"], r.get("action") or "",
+                                num(r.get("price")), num(r.get("target_price")), r.get("report_name") or "",
+                                "https://bsmedia.business-standard.com" + urllib.parse.quote(r["pdf_path"])])
+        if not reports:
+            raise ValueError("no reports found; the page layout may have changed")
+        reports = list({tuple(r[:6]): r for r in reports}.values())  # the listing repeats some reports
+        save("brokers", sorted(reports, key=lambda r: r[0], reverse=True))
+        record(status, "bs_brokers", "Business Standard · Broker reports", url, len(reports))
+    except Exception as e:
+        record(status, "bs_brokers", "Business Standard · Broker reports", url, error=e)
+
+
 def fetch_feed(feed):
     fid, publisher, section, category, url, official = feed
     out = []
-    for raw in parse_feed(get(url)):
+    for raw in (dsp_items(get(url)) if fid == "dsp" else parse_feed(get(url))):
         link = raw.get("link", "").strip().replace("nseindia.in/", "nseindia.com/")
         title = clean(raw.get("title"), 220)
         if not title or not link.startswith(("http://", "https://")):
@@ -166,8 +217,9 @@ def update_feeds(status):
                 item["date"] = merged[item["id"]]["date"]
             merged[item["id"]] = item
         cutoff = (NOW - timedelta(days=days)).isoformat()
+        long_cutoff = (NOW - timedelta(days=200)).isoformat()  # blogs and fund houses publish rarely
         items = sorted(merged.values(), key=lambda i: i["date"], reverse=True)
-        items = [i for i in items if i["date"] >= cutoff]
+        items = [i for i in items if i["date"] >= (long_cutoff if i["cat"] in LONG_LIVED else cutoff)]
         if section != "filings":
             items = [classify.tag(i) for i in items
                      if classify.relevant(i, section, FEED_FLAGS.get(i["feed"], {}))]
@@ -493,7 +545,7 @@ def update_macro(status):
 def bundle():
     """One script file, so the site also works when opened straight from disk."""
     names = ["filings", "policy", "news", "indices", "breadth", "movers", "deals",
-             "rates", "history", "companies", "macro", "status", "meta"]
+             "rates", "history", "companies", "brokers", "macro", "status", "meta"]
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (DATA / "bundle.js").write_text(f"window.DATA={text};\n")
@@ -511,6 +563,7 @@ def main():
     update_rates(status)
     update_history(status)
     update_macro(status)
+    update_brokers(status)
     save("holidays", sorted(holidays))
     save("status", status)
     save("meta", {"updated": NOW.isoformat(timespec="minutes"), "directory": DIRECTORY})

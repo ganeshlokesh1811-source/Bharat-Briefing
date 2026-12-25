@@ -4,6 +4,7 @@ NSE_RSS = "https://nsearchives.nseindia.com/content/RSS/{}.xml"
 ET = "https://economictimes.indiatimes.com/{}.cms"
 
 BLOGS = "Economists & newsletters"
+YOUTUBE = "https://www.youtube.com/feeds/videos.xml?"
 
 # (id, publisher, section, category, url, official)
 FEEDS = [
@@ -41,13 +42,25 @@ FEEDS = [
     ("mostlyecon", "Mostly Economics", "news", BLOGS, "https://mostlyeconomics.wordpress.com/feed/", False),
     ("dailybrief", "The Daily Brief (Zerodha)", "news", BLOGS, "https://thedailybrief.zerodha.com/feed", False),
     ("finshots", "Finshots", "news", BLOGS, "https://finshots.in/rss/", False),
+    ("tessellatum", "Tessellatum (Neelkanth Mishra)", "news", BLOGS, "https://tessellatum.in/?feed=rss2", False),
+    # Fund houses (read by a special parser in fetch.py)
+    ("dsp", "DSP Mutual Fund", "news", "Fund house views", "https://www.dspim.com/insights-and-downloads/literature-and-insights/market-insights/netra", False),
+    # YouTube
+    ("yt_core", "The Core", "news", "Videos", YOUTUBE + "channel_id=UCzXJw6XkwZulY4nigdtvs4Q", False),
+    ("yt_bs", "Business Standard", "news", "Videos", YOUTUBE + "channel_id=UCQsob4fGjHWhYHW0OLb6rew", False),
+    ("yt_marcellus", "Marcellus Investment Managers", "news", "Videos", YOUTUBE + "channel_id=UCjK6_t5lCGl_cX7x7ToBfDQ", False),
+    ("yt_soic", "SOIC Finance", "news", "Videos", YOUTUBE + "channel_id=UCB7GnQlJPIL6rBBqEoX87vA", False),
+    ("yt_cfa", "CFA Society India", "news", "Videos", YOUTUBE + "channel_id=UCRhiduIwnx9XhEaIvBr8V5g", False),
+    ("yt_damodaran", "Aswath Damodaran", "news", "Videos", YOUTUBE + "channel_id=UCLvnJL8htRR1T9cbSccaoVw", False),
+    ("yt_netra", "DSP Netra webinar", "news", "Videos", YOUTUBE + "playlist_id=PLGQHsm6WO6S7XVxB6ONlWyLzxmgDYv0pE", False),
 ]
 
 # Per feed: "trusted" skips the keyword relevance test (market-only feeds);
 # "india_only" keeps only items that mention India (global publications)
 FEED_FLAGS = {
     "et_markets": {"trusted": True}, "mint_markets": {"trusted": True}, "bs_markets": {"trusted": True},
-    **{f: {"trusted": True} for f in ("leap", "mostlyecon", "dailybrief", "finshots")},
+    **{f: {"trusted": True} for f in ("leap", "mostlyecon", "dailybrief", "finshots", "tessellatum", "dsp",
+                                   "yt_marcellus", "yt_soic", "yt_cfa", "yt_damodaran", "yt_netra")},
 }
 
 # World Bank indicator code -> (title, unit)
@@ -82,6 +95,18 @@ DIRECTORY = [
     ("Economists and research", "Tessellatum (Neelkanth Mishra)", "https://tessellatum.in/"),
     ("Economists and research", "FinanceRadar (another tracker)", "https://financeradar.news/"),
     ("On X", "@neelkanthmishra", "https://x.com/neelkanthmishra"),
+    ("On X", "@SahilKapoor", "https://x.com/SahilKapoor"),
+    ("On X", "@Ajay_Bagga", "https://x.com/Ajay_Bagga"),
+    ("On X", "@niraj_shah", "https://x.com/niraj_shah"),
+    ("On X", "@Nigel__DSouza", "https://x.com/Nigel__DSouza"),
+    ("On X", "@aditya_kondawar", "https://x.com/aditya_kondawar"),
+    ("On X", "@prasannavishy", "https://x.com/prasannavishy"),
+    ("On X", "@ishmohit1", "https://x.com/ishmohit1"),
+    ("On X", "@pranaykotas", "https://x.com/pranaykotas"),
+    ("On X", "@soicfinance", "https://x.com/soicfinance"),
+    ("On X", "@TheTranscript_", "https://x.com/TheTranscript_"),
+    ("On X", "@CareEdge_Group", "https://x.com/CareEdge_Group"),
+    ("On X", "@CNBCTV18Live", "https://x.com/CNBCTV18Live"),
     ("On X", "@RBI", "https://x.com/RBI"),
     ("On X", "@SEBI_India", "https://x.com/SEBI_India"),
     ("On X", "@FinMinIndia", "https://x.com/FinMinIndia"),

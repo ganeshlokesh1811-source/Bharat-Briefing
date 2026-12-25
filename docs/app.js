@@ -11,9 +11,14 @@ const store = {
   set: (k, v) => localStorage.setItem("imt_" + k, JSON.stringify(v)),
 };
 
-const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || [])];
+// Broker reports become items too, so search, saving and the watchlist work on them
+const BROKER = (D.brokers || []).map(([date, company, broker, action, price, target, title, link]) => ({
+  id: "br" + link.split("/").pop(), title: `${company}: ${broker}${action ? ` says ${action}` : ""}`,
+  summary: [title, target ? `Target ₹${target}` : "", price ? `price at report ₹${price}` : ""].filter(Boolean).join(" · "),
+  link, src: broker, cat: "Broker report", date: date + "T12:00:00+05:30"}));
+const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || []), ...BROKER];
 const BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", kind: "views", industry: "All", q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
+const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", kind: "broker", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
 
 /* ---------- charts ---------- */
 const charts = [];
@@ -131,7 +136,7 @@ function itemRow(i, withNote = false) {
   const s = saved()[i.id];
   return `<div class="item"><button class="star" data-star="${esc(i.id)}" aria-label="${s ? "Remove from saved" : "Save"}">${s ? "★" : "☆"}</button><div>
     <a class="title" href="${esc(/^https?:/.test(i.link) ? i.link : "#")}" target="_blank" rel="noopener">${esc(i.title)}</a>
-    <div class="muted small">${esc(i.src)} · ${esc(i.cat)} · ${when(i.date)}${i.official ? " · official" : ""}</div>
+    <div class="muted small">${esc(i.src)} · ${esc(i.cat)} · ${i.cat === "Broker report" ? day(i.date) : when(i.date)}${i.official ? " · official" : ""}</div>
     ${i.summary ? `<p>${esc(i.summary)}</p>` : ""}
     ${impact(i)}
     ${withNote ? `<textarea class="note" rows="2" data-note="${esc(i.id)}" placeholder="Your note">${esc(s?.note)}</textarea>` : ""}
@@ -143,6 +148,7 @@ const watch = () => store.get("watch", []);
 const watched = text => watch().some(w => text.toLowerCase().includes(w.toLowerCase()));
 
 /* ---------- pages ---------- */
+const PAPERWORK = /trading window|newspaper (publication|advertisement)|copy of newspaper|loss of share|duplicate share|share certificate|investor grievance|depositories and participants|regulation 74|compliance certificate|book closure|closure of register|loss\/ ?duplicate|cessation of rta|certificate under sebi/i;
 function overview() {
   const rate = D.rates?.at(-1) || {};
   const tile = (label, value, sub) => `<div class="card tile"><span class="muted small">${label}</span><b>${value}</b><span class="small">${sub}</span></div>`;
@@ -200,14 +206,16 @@ function feedPage(items, {filings = false} = {}) {
       <form id="addwatch" class="controls" style="margin:0"><input name="w" placeholder="Company name, e.g. Infosys" required><button>Add</button></form></div></div>` : ""}
   <div class="controls"><input type="search" id="q" placeholder="Search headlines and summaries" value="${esc(state.q)}">
     <select id="src" aria-label="Publisher">${srcs.map(s => `<option ${s === state.src ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
-    ${filings ? `<button id="watchonly" class="${state.watchOnly ? "on" : ""}">Watchlist only</button>` : ""}</div>
+    ${filings ? `<button id="watchonly" class="${state.watchOnly ? "on" : ""}">Watchlist only</button>
+    <button id="routine" class="${state.hideRoutine ? "on" : ""}">Hide routine paperwork</button>` : ""}</div>
   <div class="controls">${cats.map(c => `<button data-cat="${esc(c)}" class="${state.cat === c ? "on" : ""}">${esc(c)}</button>`).join("")}</div>
   <div class="card" id="results"></div>`;
 }
 function fillResults(items) {
   const q = state.q.toLowerCase();
   const hit = items.filter(i => (page() === "policy" ? inView(i) : page() === "research" ? inResearch(i) : state.cat === "All" || i.cat === state.cat) && (state.src === "All" || page() === "research" || i.src === state.src)
-    && (!q || (i.title + " " + i.summary).toLowerCase().includes(q)) && (!state.watchOnly || watched(i.title)));
+    && (!q || (i.title + " " + i.summary).toLowerCase().includes(q)) && (!state.watchOnly || watched(i.title))
+    && !(page() === "filings" && state.hideRoutine && PAPERWORK.test(i.summary)));
   $("#results").innerHTML = `<div class="muted small">${hit.length} items</div>` + list(hit.slice(0, state.limit), "No matches.")
     + (hit.length > state.limit ? `<button id="more">Show more</button>` : "");
 }
@@ -241,6 +249,7 @@ const found = {};
 const mentions = i => found[i.id] ||= NAMES.filter(n => n.re.test(`${i.title} ${i.summary}`));
 const sectorsOf = i => new Set([...mentions(i).map(n => n.sector), i.sector].filter(s => s && s !== "Other"));
 const KINDS = {
+  broker: ["Broker reports", () => BROKER],
   views: ["Research and views", () => (D.news || []).filter(i => RESEARCH_CATS.includes(i.cat))],
   news: ["Company news and columns", () => (D.news || []).filter(i => !RESEARCH_CATS.includes(i.cat) && mentions(i).length)],
   docs: ["Company documents", () => (D.filings || []).filter(i => COMPANY_DOC.test(`${i.title} ${i.summary}`))],
@@ -291,7 +300,7 @@ function savedPage() {
   return `<h2>Add your own link</h2><form id="addlink" class="controls">
     <input name="title" placeholder="Title" required><input name="link" type="url" placeholder="https://…" required>
     <input name="cat" placeholder="Tag, e.g. Banking"><button>Save</button></form>
-  <div class="controls"><button id="export">Export backup</button><label class="muted small">Restore: <input type="file" id="import" accept="application/json"></label></div>
+  <div class="controls"><button id="copy">Copy list</button><button id="export">Export backup</button><label class="muted small">Restore: <input type="file" id="import" accept="application/json"></label></div>
   <div class="muted small">Saved items, notes and your watchlist stay in this browser. Export a backup to move them.</div>
   <h2>Saved (${items.length})</h2><div class="card">${items.length ? items.map(s => itemRow(s.item, true)).join("") : `<p class="muted">Tap ☆ on any item to keep it here.</p>`}</div>`;
 }
@@ -340,12 +349,19 @@ document.addEventListener("click", e => {
   else if (b.dataset.cat) { state.cat = b.dataset.cat; state.limit = 60; render(); }
   else if (b.dataset.unwatch) { store.set("watch", watch().filter(w => w !== b.dataset.unwatch)); render(); }
   else if (b.id === "watchonly") { state.watchOnly = !state.watchOnly; render(); }
-  else if (b.id === "more") { state.limit += 100; fillResults(pageItems()); }
+  else if (b.id === "routine") { state.hideRoutine = !state.hideRoutine; render(); }
+  else if (b.id === "copy") {
+    navigator.clipboard.writeText(Object.values(saved()).map(s => `${s.item.title}\n${s.item.link}${s.note ? `\nNote: ${s.note}` : ""}`).join("\n\n"))
+      .then(() => { b.textContent = "Copied"; });
+  } else if (b.id === "more") { state.limit += 100; fillResults(pageItems()); }
   else if (b.id === "export") {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify({saved: saved(), watch: watch()}, null, 2)], {type: "application/json"}));
     a.download = "tracker-backup.json"; a.click();
   }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && $("#q") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); }
 });
 document.addEventListener("input", e => {
   if (e.target.id === "q") { state.q = e.target.value; fillResults(pageItems()); }

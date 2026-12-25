@@ -31,7 +31,10 @@ Economic Times and Mint feeds have not been tested yet.
 | Company filings | NSE RSS feeds |
 | Policy | RBI, SEBI, PIB, NSE circulars, BSE notices |
 | News and opinion | Economic Times, Mint, Business Standard RSS (headline, short summary, link) |
-| Economists and newsletters | The Leap Journal, Mostly Economics, The Daily Brief, Finshots |
+| Economists and newsletters | The Leap Journal, Mostly Economics, The Daily Brief, Finshots, Tessellatum |
+| Fund house views | DSP Mutual Fund research notes |
+| Broker research | Business Standard research report listing (links to each broker's PDF) |
+| Video | YouTube channel feeds |
 | Indices, valuations, breadth, deals | NSE daily files |
 | Current rates and currency | RBI home page |
 | Rate and currency history | FRED (St. Louis Fed); repo rate from the RBI Handbook and policy statements |
