@@ -201,7 +201,8 @@ function economy() {
   const latest = D.rates?.at(-1) || {};
   const hist = key => {
     const h = D.history?.[key];
-    if (!h) return "";
+    if (!h) return key === "repo" && latest.repo != null ? card("Policy repo rate %", `<div class="tile"><b>${fmt(latest.repo)}</b></div><p class="muted">History is not loaded: the BIS data service did not respond. It is retried on every update.</p>`,
+      `${day(latest.date)} · ${srcLink("https://www.rbi.org.in/", "RBI")}`) : "";
     const last = h.points.at(-1);
     const rows = state.years ? since(h.points, state.years * 365) : h.points;
     const now = latest[key] != null && key !== "gs10" ? ` · RBI shows ${fmt(latest[key])} on ${day(latest.date)}` : "";
