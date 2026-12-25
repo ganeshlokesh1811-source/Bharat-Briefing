@@ -31,8 +31,8 @@ Economic Times and Mint feeds have not been tested yet.
 | Company filings | NSE RSS feeds |
 | Policy | RBI, SEBI, PIB, NSE circulars, BSE notices |
 | News and opinion | Economic Times, Mint, Business Standard RSS (headline, short summary, link) |
-| Economists and newsletters | The Leap Journal, Mostly Economics, The Daily Brief, Finshots, Tessellatum |
-| Fund house views | DSP Mutual Fund research notes |
+| Economists and newsletters | The Leap Journal, Mostly Economics, The Daily Brief, Finshots, Tessellatum, Capitalmind, Aswath Damodaran, Data For India |
+| Fund house views | DSP, Aditya Birla Sun Life and ICICI Prudential (debt) outlooks |
 | Broker research | Business Standard research report listing (links to each broker's PDF) |
 | Video | YouTube channel feeds |
 | Indices, valuations, breadth, deals | NSE daily files |

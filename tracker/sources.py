@@ -43,7 +43,12 @@ FEEDS = [
     ("dailybrief", "The Daily Brief (Zerodha)", "news", BLOGS, "https://thedailybrief.zerodha.com/feed", False),
     ("finshots", "Finshots", "news", BLOGS, "https://finshots.in/rss/", False),
     ("tessellatum", "Tessellatum (Neelkanth Mishra)", "news", BLOGS, "https://tessellatum.in/?feed=rss2", False),
-    # Fund houses (read by a special parser in fetch.py)
+    ("capitalmind", "Capitalmind", "news", BLOGS, "https://capitalmind.in/rss.xml", False),
+    ("damodaran", "Aswath Damodaran (blog)", "news", BLOGS, "https://aswathdamodaran.blogspot.com/feeds/posts/default", False),
+    ("dataforindia", "Data For India", "news", BLOGS, "https://www.dataforindia.com/rss/", False),
+    # Fund houses (read by special parsers in fetch.py)
+    ("absl", "Aditya Birla Sun Life MF", "news", "Fund house views", "https://mutualfund.adityabirlacapital.com/abslamc-knowledge-centre/monthly-outlook", False),
+    ("icici", "ICICI Prudential MF", "news", "Fund house views", "https://www.icicipruamc.com/blob/knowledgecentre/general-material/market-outlook/monthly/", False),
     ("dsp", "DSP Mutual Fund", "news", "Fund house views", "https://www.dspim.com/insights-and-downloads/literature-and-insights/market-insights/netra", False),
     # YouTube
     ("yt_core", "The Core", "news", "Videos", YOUTUBE + "channel_id=UCzXJw6XkwZulY4nigdtvs4Q", False),
@@ -60,6 +65,7 @@ FEEDS = [
 FEED_FLAGS = {
     "et_markets": {"trusted": True}, "mint_markets": {"trusted": True}, "bs_markets": {"trusted": True},
     **{f: {"trusted": True} for f in ("leap", "mostlyecon", "dailybrief", "finshots", "tessellatum", "dsp",
+                                   "capitalmind", "damodaran", "dataforindia", "absl", "icici",
                                    "yt_marcellus", "yt_soic", "yt_cfa", "yt_damodaran", "yt_netra")},
 }
 

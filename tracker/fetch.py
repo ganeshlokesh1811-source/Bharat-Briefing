@@ -150,6 +150,43 @@ def dsp_items(raw):
             yield from docs
 
 
+def absl_items(raw, page_url):
+    """Aditya Birla Sun Life lists its monthly outlooks as cards: link, "Market Outlook - Month Year", summary."""
+    card = re.compile(r'<a href="(/abslamc-knowledge-centre/articles/[^"]+)">(?:(?!</a>).)*?<h5[^>]*>(.*?)</h5>\s*'
+                      r'<p class="card_ans">(.*?)</p>', re.S)
+    found = 0
+    for link, title, summary in card.findall(raw.decode("utf-8", "replace")):
+        month = re.search(r"([A-Z][a-z]+) (\d{4})", title)
+        if month:
+            found += 1
+            when = datetime.strptime(" ".join(month.groups()), "%B %Y").replace(tzinfo=IST)
+            yield {"title": title, "description": summary, "pubDate": when.isoformat(),
+                   "link": urllib.parse.urljoin(page_url, link)}
+    if not found:
+        raise ValueError("no outlooks found; the page layout may have changed")
+
+
+def icici_items(folder):
+    """ICICI Prudential has no readable list, but its debt outlook is published under a fixed monthly name."""
+    month, found = NOW.date().replace(day=1), 0
+    for _ in range(5):
+        title = f"Fixed Income Outlook for {month:%b %Y}"
+        url = folder + urllib.parse.quote(title + ".pdf")
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": UA}, method="HEAD")
+            with urllib.request.urlopen(request, timeout=40) as response:
+                if response.headers.get_content_type() == "application/pdf":
+                    found += 1
+                    yield {"title": title, "link": url,
+                           "pubDate": datetime(month.year, month.month, 1, tzinfo=IST).isoformat()}
+        except urllib.error.HTTPError as e:
+            if e.code != 404:  # 404 means that month is not out yet
+                raise
+        month = (month - timedelta(days=1)).replace(day=1)
+    if not found:
+        raise ValueError("no recent outlook found; the file naming may have changed")
+
+
 def update_brokers(status):
     """Broker research reports listed by Business Standard: who said what, with the report itself."""
     url = "https://www.business-standard.com/markets/research-report"
@@ -178,7 +215,9 @@ def update_brokers(status):
 def fetch_feed(feed):
     fid, publisher, section, category, url, official = feed
     out = []
-    for raw in (dsp_items(get(url)) if fid == "dsp" else parse_feed(get(url))):
+    special = {"dsp": lambda: dsp_items(get(url)), "absl": lambda: absl_items(get(url), url),
+               "icici": lambda: icici_items(url)}
+    for raw in (special[fid]() if fid in special else parse_feed(get(url))):
         link = raw.get("link", "").strip().replace("nseindia.in/", "nseindia.com/")
         title = clean(raw.get("title"), 220)
         if not title or not link.startswith(("http://", "https://")):
