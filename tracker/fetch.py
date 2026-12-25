@@ -108,8 +108,20 @@ def parse_feed(raw):
     if b"<!DOCTYPE" in raw[:2000] or b"<!ENTITY" in raw:
         raise ValueError("not an RSS feed (HTML page or entity declarations)")
     root = ET.fromstring(raw)
-    for item in root.iter("item"):
-        yield {child.tag.split("}")[-1]: (child.text or "") for child in item}
+    for item in root.iter():
+        if item.tag.split("}")[-1] not in ("item", "entry"):  # RSS, Atom
+            continue
+        fields = {}
+        for child in item:
+            name = child.tag.split("}")[-1]
+            if name == "link" and "href" in child.attrib:
+                if child.get("rel", "alternate") == "alternate":
+                    fields["link"] = child.get("href")
+            else:
+                fields[name] = child.text or ""
+        fields.setdefault("description", fields.get("summary") or fields.get("content") or "")
+        fields.setdefault("pubDate", fields.get("published") or fields.get("updated") or "")
+        yield fields
 
 
 def fetch_feed(feed):

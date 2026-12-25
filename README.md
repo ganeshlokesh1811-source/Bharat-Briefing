@@ -31,6 +31,7 @@ Economic Times and Mint feeds have not been tested yet.
 | Company filings | NSE RSS feeds |
 | Policy | RBI, SEBI, PIB, NSE circulars, BSE notices |
 | News and opinion | Economic Times, Mint, Business Standard RSS (headline, short summary, link) |
+| Economists and newsletters | The Leap Journal, Anticipating the Unintended, Mostly Economics, The Daily Brief, Finshots |
 | Indices, valuations, breadth, deals | NSE daily files |
 | Current rates and currency | RBI home page |
 | Rate and currency history | FRED (St. Louis Fed); repo rate from the RBI Handbook and policy statements |

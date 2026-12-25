@@ -3,6 +3,8 @@
 NSE_RSS = "https://nsearchives.nseindia.com/content/RSS/{}.xml"
 ET = "https://economictimes.indiatimes.com/{}.cms"
 
+BLOGS = "Economists & newsletters"
+
 # (id, publisher, section, category, url, official)
 FEEDS = [
     # Company filings
@@ -34,12 +36,19 @@ FEEDS = [
     ("bs_markets", "Business Standard", "news", "Markets", "https://www.business-standard.com/rss/markets-106.rss", False),
     ("bs_economy", "Business Standard", "news", "Economy", "https://www.business-standard.com/rss/economy-102.rss", False),
     ("bs_opinion", "Business Standard", "news", "Opinion", "https://www.business-standard.com/rss/opinion-105.rss", False),
+    # Economists, research blogs and newsletters
+    ("leap", "The Leap Journal", "news", BLOGS, "https://blog.theleapjournal.org/feeds/posts/default", False),
+    ("anticipating", "Anticipating the Unintended", "news", BLOGS, "https://publicpolicy.substack.com/feed", False),
+    ("mostlyecon", "Mostly Economics", "news", BLOGS, "https://mostlyeconomics.wordpress.com/feed/", False),
+    ("dailybrief", "The Daily Brief (Zerodha)", "news", BLOGS, "https://thedailybrief.zerodha.com/feed", False),
+    ("finshots", "Finshots", "news", BLOGS, "https://finshots.in/rss/", False),
 ]
 
 # Per feed: "trusted" skips the keyword relevance test (market-only feeds);
 # "india_only" keeps only items that mention India (global publications)
 FEED_FLAGS = {
     "et_markets": {"trusted": True}, "mint_markets": {"trusted": True}, "bs_markets": {"trusted": True},
+    **{f: {"trusted": True} for f in ("leap", "anticipating", "mostlyecon", "dailybrief", "finshots")},
 }
 
 # World Bank indicator code -> (title, unit)

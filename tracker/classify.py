@@ -25,7 +25,7 @@ OFF_TOPIC = words(
     r"films?", r"movies?", "bollywood", "hollywood", "blockbuster", "avengers", "box office", "web series",
     "ott release", "trailer", "actor", "actress", "celebrity", "cricket", "ipl auction", "world cup",
     "olympics?", "football", "tennis", "horoscope", "astrology", "recipes?", "wedding", "fashion week",
-    "speaking tree", "spiritual", "picnicking",
+    "speaking tree", "spiritual", "picnicking", "meet the writer", "^announcements$",
 )
 CEREMONY = words(
     "greetings", "pays? (?:floral )?tributes?", "birth anniversary", "jayanti", "subhashitam", "statue",
@@ -153,7 +153,7 @@ def tag(item):
         item.pop(key, None)
     item["routine"] = bool(ROUTINE.search(title))
     official_body = item["src"] in ("RBI", "SEBI", "PIB")
-    item["change"] = (not item["routine"] and item["cat"] != "Opinion" and bool(CHANGE.search(text))
+    item["change"] = (not item["routine"] and item["cat"] not in ("Opinion", "Economists & newsletters") and bool(CHANGE.search(text))
                       and (official_body or bool(ACTOR.search(text))))
     if item["routine"]:
         return item
