@@ -5,6 +5,45 @@ const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/";
 // Kept outside the page so that switching tabs does not lose a running job or its download
 const analysis = {company: "", jobs: [], busy: false, worker: null, waiting: {}, download: null};
 
+/* Finished workbooks are kept in this browser, so a company has to be uploaded only once */
+function savedStore(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("bharat-analysis", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("workbooks", {keyPath: "key"});
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("workbooks", mode);
+      const request = action(tx.objectStore("workbooks"));
+      tx.oncomplete = () => { open.result.close(); resolve(request.result); };
+      tx.onerror = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+}
+// A Nifty 500 company is filed under its symbol, whichever way its name was typed
+const listedAs = name => NAMES.find(n => [n.name, n.symbol].some(v => v.toLowerCase() === name.trim().toLowerCase()));
+const savedKey = name => listedAs(name)?.symbol || name.trim().toLowerCase();
+
+const downloadLink = (entry, label) => `<a class="button" href="${URL.createObjectURL(entry.blob)}" download="${esc(entry.file)}">⬇ ${label}</a>`;
+const savedNote = e => `${e.files.length} report${e.files.length > 1 ? "s" : ""}, analysed ${day(e.date)} · ${e.failed ? `${e.failed} failed checks` : "no failed checks"}`;
+
+// Fills the analysis box on a company page
+async function showSaved(symbol) {
+  const box = document.getElementById("analysisbox");
+  if (!box) return;
+  const entry = await savedStore("readonly", s => s.get(symbol)).catch(() => null);
+  box.innerHTML = entry
+    ? `${downloadLink(entry, "Download analysis (Excel)")} <button data-analyse="${esc(symbol)}">Update with more reports</button><p class="muted small">${esc(savedNote(entry))}</p>`
+    : `<button data-analyse="${esc(symbol)}">Add annual reports</button><p class="muted small">No analysis saved yet. Add this company's reports once and the download stays on this page, in this browser.</p>`;
+}
+
+async function showSavedList() {
+  const box = document.getElementById("savedlist");
+  if (!box) return;
+  const all = await savedStore("readonly", s => s.getAll()).catch(() => []);
+  box.innerHTML = all.length ? `<h2>Saved analyses</h2><div class="card">${all.sort((a, b) => a.name.localeCompare(b.name)).map(e =>
+    `<p>${downloadLink(e, esc(e.name))} <span class="muted small">${esc(savedNote(e))}</span> <button class="small" data-forget="${esc(e.key)}">Remove</button></p>`).join("")}</div>` : "";
+}
+
 // Where every piece of text sits on every page, which is what the Python code works from
 async function readPositions(buffer, onPage) {
   const pdfjs = await import(PDFJS + "pdf.min.mjs");
@@ -67,6 +106,12 @@ async function analyseFiles(company, files) {
             const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
             analysis.download = {url: URL.createObjectURL(new Blob([data.workbook], {type})),
               name: data.result.workbook.split("/").pop()};
+            const done_ = analysis.jobs.filter((j, i) => i < index && j.result);
+            savedStore("readwrite", s => s.put({key: savedKey(company), name: listedAs(company)?.name || company,
+              file: data.result.workbook.split("/").pop(), blob: new Blob([data.workbook], {type}), date: new Date().toISOString(),
+              files: [...done_.map(j => j.name), file.name],
+              failed: [...done_.map(j => j.result), data.result].reduce((n, r) => n + r.counts.FAIL, 0)}))
+              .then(showSavedList).catch(() => {});
             update({status: "", result: data.result});
           }
           done();
@@ -104,19 +149,28 @@ function drawJobs() {
 }
 
 function analysePage() {
-  setTimeout(drawJobs);
+  setTimeout(() => { drawJobs(); showSavedList(); });
   return `<h2>Analyse a company</h2>
   <p>Upload annual reports and get the balance sheet, profit and loss and cash flow statements in Excel, checked and with the page of every figure.
   Your files are read inside this browser and are not uploaded anywhere.</p>
   <form id="analyse" class="card">
-    <p><label>Company name<br><input name="company" required size="38" value="${esc(analysis.company)}" placeholder="e.g. Steel Authority of India"></label></p>
+    <p><label>Company name<br><input name="company" required size="38" list="analysenames" value="${esc(analysis.company)}" placeholder="e.g. Steel Authority of India"></label></p>
+    <datalist id="analysenames">${NAMES.map(n => `<option value="${esc(n.name)}">`).join("")}</datalist>
     <p><label>Annual report PDFs (select several years together)<br><input name="files" type="file" accept="application/pdf" multiple required></label></p>
     <button id="go">Analyse</button>
   </form>
   <div id="jobs"></div>
+  <div id="savedlist"></div>
   <p class="muted small">Not yet supported: scanned reports, quarterly results, notes and ratios. Banks and insurers are untested.
-  Nothing is kept after you close or reload the page, so upload all the years together and download the Excel file.</p>`;
+  Finished workbooks are kept in this browser. Select all the years together: a new run replaces the saved one.</p>`;
 }
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.analyse) { analysis.company = D.companies[b.dataset.analyse][0]; analysis.jobs = []; analysis.download = null; location.hash = "analyse"; }
+  if (b.dataset.forget && confirm("Remove this saved analysis?")) savedStore("readwrite", s => s.delete(b.dataset.forget)).then(showSavedList);
+});
 
 document.addEventListener("submit", e => {
   if (e.target.id !== "analyse" || analysis.busy) return;
