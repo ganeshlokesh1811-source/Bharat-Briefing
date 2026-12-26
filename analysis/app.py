@@ -16,8 +16,7 @@ from urllib.parse import parse_qs, urlparse
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from fa import checks, excel, store  # noqa: E402
-from fa.extract import extract  # noqa: E402
+from fa import run, store  # noqa: E402
 
 WORKSPACE = HERE / "workspace"
 PORT = 8765
@@ -25,28 +24,7 @@ MAX_BYTES = 200 * 1024 * 1024
 
 
 def analyse(company_name, path, file_name):
-    """Extract one annual report, check it, store it and rebuild the company's workbook."""
-    statements, pages = extract(path)
-    if not statements:
-        raise ValueError("No balance sheet, profit and loss or cash flow statement was recognised. "
-                         "A scanned (image only) report cannot be read yet.")
-    results = checks.run(statements)
-    company = store.Company(WORKSPACE, company_name)
-    try:
-        added = company.add(path, file_name, statements, results, pages)
-        workbook = excel.build(company_name, company, company.folder / f"{store.slug(company_name)}.xlsx")
-    finally:
-        company.close()
-    return {
-        "file": file_name, "pages": pages, "added": added,
-        "statements": [{"kind": excel.NAMES[s.kind], "basis": s.basis, "pages": s.pages, "lines": len(s.rows),
-                        "unit": s.unit or "not disclosed", "periods": [p or "not extracted" for p in s.periods]}
-                       for s in statements],
-        "counts": {k: sum(c["status"] == k for c in results) for k in ("PASS", "FAIL", "REVIEW", "NOT CHECKED")},
-        "problems": [f"{c['status']}: {c['basis']} {excel.NAMES[c['kind']].lower()}, {c['period']}: {c['check']}"
-                     for c in results if c["status"] in ("FAIL", "REVIEW")],
-        "workbook": str(workbook),
-    }
+    return run.analyse(WORKSPACE, company_name, path, file_name)
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -7,7 +7,6 @@ import re
 from dataclasses import dataclass, field
 
 import pdfplumber
-import pypdfium2
 
 from .numbers import is_amount, parse_amount, parse_periods, parse_unit
 
@@ -166,6 +165,8 @@ def is_spread(words, width, height):
 
 def logical_pages(path):
     """(page index, crop box or None, text, text at the top) for every page, splitting two-page spreads."""
+    import pypdfium2  # not available in the browser, which uses pages_from_items instead
+
     out = []
     document = pypdfium2.PdfDocument(str(path))
     for index, page in enumerate(document):
@@ -192,9 +193,31 @@ def logical_pages(path):
     return out, total
 
 
-def extract(path, progress=None):
-    """All statements found in the PDF."""
-    pages, total = logical_pages(path)
+def pages_from_items(raw):
+    """The same list as logical_pages, from text positions read in the browser.
+
+    raw holds one {"width", "height", "items": [[x0, x1, top, text], ...]} per page, top measured downwards.
+    """
+    out = []
+    for index, page in enumerate(raw):
+        width, height = page["width"], page["height"]
+        words = [{"x0": x0, "x1": x1, "top": top, "text": piece}
+                 for x0, x1, top, text in page["items"] for piece in text.split()]
+        halves = [(0, width)]
+        if is_spread(words, width, height):
+            halves = [(0, width / 2), (width / 2, width)]
+        for left, right in halves:
+            inside = words if len(halves) == 1 else [w for w in words if left <= (w["x0"] + w["x1"]) / 2 < right]
+            lines = lines_of(inside)
+            text = "\n".join(" ".join(w["text"] for w in line) for line in lines)
+            top = "\n".join(" ".join(w["text"] for w in line) for line in lines if line[0]["top"] <= height * 0.22)
+            out.append((index, None if len(halves) == 1 else (left, right), text, top))
+    return out, len(raw)
+
+
+def extract(path, progress=None, raw_pages=None):
+    """All statements found in the PDF. raw_pages: text positions, when pypdfium2 is not available."""
+    pages, total = logical_pages(path) if raw_pages is None else pages_from_items(raw_pages)
     found = []
     with pdfplumber.open(path) as pdf:
         used = set()

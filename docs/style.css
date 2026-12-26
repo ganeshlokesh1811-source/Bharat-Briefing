@@ -55,6 +55,8 @@ input[type=search] { min-width: 240px; flex: 1; }
 .ranked .item { border-bottom: 0; padding-bottom: 4px; }
 .why { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-left: 30px; }
 button.small { padding: 1px 8px; }
+a.button { display: inline-block; background: var(--text); color: var(--page); border-radius: 7px; padding: 8px 14px; text-decoration: none; }
+#jobs .card { margin-top: 14px; }
 .star { border: 0; background: none; font-size: 18px; padding: 0 2px; align-self: flex-start; }
 .note { width: 100%; margin-top: 6px; font-size: 13.5px; }
 .scroll { overflow-x: auto; }

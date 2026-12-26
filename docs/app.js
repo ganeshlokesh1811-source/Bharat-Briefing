@@ -383,7 +383,7 @@ const PAGES = {
   overview: ["Overview", overview], signal: ["Signal", signalPage], markets: ["Markets", markets],
   filings: ["Company filings", () => feedPage(D.filings || [], {filings: true})],
   policy: ["Policy by sector", policyPage],
-  research: ["Research", researchPage], companies: ["Companies", companiesPage],
+  research: ["Research", researchPage], companies: ["Companies", companiesPage], analyse: ["Analyse", analysePage],
   news: ["News & opinion", () => feedPage(D.news || [])],
   economy: ["Economy", economy], saved: ["Saved", savedPage], sources: ["Sources", sourcesPage],
 };
@@ -464,6 +464,7 @@ document.addEventListener("change", e => {
   }).catch(() => alert("That file is not a tracker backup."));
 });
 document.addEventListener("submit", e => {
+  if (e.target.id === "analyse") return;  // handled in analyse.js
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   if (e.target.id === "addwatch" && f.w.trim()) store.set("watch", [...new Set([...watch(), f.w.trim()])]);
@@ -475,6 +476,6 @@ document.addEventListener("submit", e => {
   render();
 });
 addEventListener("hashchange", () => { Object.assign(state, {q: "", cat: "All", src: "All", sector: "changes", industry: "All", watchOnly: false, limit: 60}); render(); scrollTo(0, 0); });
-let resizeTimer; addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 200); });
+let resizeTimer; addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (page() !== "analyse") render(); }, 200); });
 if (D.meta) $("#updated").textContent = "Updated " + when(D.meta.updated) + " IST";
 render();
