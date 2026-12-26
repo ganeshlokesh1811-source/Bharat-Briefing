@@ -5,6 +5,7 @@ import re
 def normalise(label):
     label = label.lower().replace("&", "and")
     label = re.sub(r"^\s*(\(?[a-z]\s*\)|\(?[ivx]{1,4}\s*\)|[ivx]{1,4}\.|\d{1,2}\.|[a-h]\.)\s*", "", label)
+    label = re.sub(r"^[a-h]\s+(?=(net|cash)\b)", "", label)  # "D Net change in cash"
     return re.sub(r"\s+", " ", label).strip(" :-–")
 
 
