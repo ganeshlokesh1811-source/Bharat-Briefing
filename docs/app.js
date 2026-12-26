@@ -126,10 +126,10 @@ const saved = () => store.get("saved", {});
 function impact(i) {
   if (!i.change || !i.sector) return "";
   const all = D.companies || {};
-  const names = i.symbols ? i.symbols.filter(s => all[s]).map(s => all[s][0])
-    : Object.values(all).filter(c => c[1] === i.sector && c[2]).map(c => c[0]).slice(0, 8);
+  const names = (i.symbols ? i.symbols.filter(s => all[s])
+    : Object.keys(all).filter(s => all[s][1] === i.sector && all[s][2]).slice(0, 8)).map(s => companyLink(s, all[s][0]));
   if (!names.length) return "";
-  return `<p class="impact"><b>${esc(i.theme || i.sector)}</b> · ${i.symbols ? "Companies exposed" : "Large companies in this sector"}: ${esc(names.join(", "))}${i.sides ? `. ${esc(i.sides)}` : ""}</p>`;
+  return `<p class="impact"><b>${esc(i.theme || i.sector)}</b> · ${i.symbols ? "Companies exposed" : "Large companies in this sector"}: ${names.join(", ")}${i.sides ? `. ${esc(i.sides)}` : ""}</p>`;
 }
 
 function itemRow(i, withNote = false) {
@@ -183,7 +183,7 @@ function markets() {
   const perf = names.filter(n => n !== "India VIX");
   const bars = days => perf.map(n => [n.replace(/^nifty /i, ""), days === 1 ? series(n).at(-1)?.[2] : change(series(n), days)]).filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
   const mv = D.movers || {gainers: [], losers: [], active: []};
-  const stockTable = arr => `<div class="scroll"><table><tr><th>Symbol</th><th>Close ₹</th><th>Change</th><th>Turnover ₹ cr</th><th>Delivery %</th></tr>${arr.map(s => `<tr><td>${esc(s[0])}</td><td>${fmt(s[1])}</td><td>${pct(s[2])}</td><td>${fmt(s[3], 0)}</td><td>${fmt(s[4], 1)}</td></tr>`).join("")}</table></div>`;
+  const stockTable = arr => `<div class="scroll"><table><tr><th>Symbol</th><th>Close ₹</th><th>Change</th><th>Turnover ₹ cr</th><th>Delivery %</th></tr>${arr.map(s => `<tr><td>${companyLink(s[0], s[0])}</td><td>${fmt(s[1])}</td><td>${pct(s[2])}</td><td>${fmt(s[3], 0)}</td><td>${fmt(s[4], 1)}</td></tr>`).join("")}</table></div>`;
   const bhav = srcLink("https://www.nseindia.com/all-reports", "NSE daily price file") + (mv.date ? ` · ${day(mv.date)}` : "");
   return `<div class="controls"><select id="index" aria-label="Index">${names.map(n => `<option ${n === state.index ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
     ${ranges.map(r => `<button data-range="${r[0]}" class="${state.range === r[0] ? "on" : ""}">${r[1]}</button>`).join("")}</div>
@@ -195,7 +195,7 @@ function markets() {
     ${card("Cash market turnover ₹ crore", lineChart([{name: "Turnover", color: "var(--s1)", points: (D.breadth || []).map(b => [b[0], b[4]])}], {digits: 0}), "EQ series only")}</div>
   <h2>Stocks</h2><div class="grid">${card("Top gainers", stockTable(mv.gainers), "At least ₹10 crore traded · " + bhav)}${card("Top losers", stockTable(mv.losers), bhav)}${card("Most traded", stockTable(mv.active), bhav)}</div>
   <h2>Bulk and block deals</h2><div class="card"><div class="scroll" style="max-height:420px"><table><tr><th>Date</th><th class="l">Type</th><th class="l">Symbol</th><th class="l">Client</th><th class="l">Side</th><th>Quantity</th><th>Price ₹</th></tr>
-    ${(D.deals || []).slice(0, 300).map(d => `<tr><td>${day(d[0])}</td><td class="l">${esc(d[1])}</td><td class="l">${esc(d[2])}</td><td class="l">${esc(d[3])}</td><td class="l">${esc(d[4])}</td><td>${fmt(d[5], 0)}</td><td>${fmt(d[6])}</td></tr>`).join("")}</table></div>
+    ${(D.deals || []).slice(0, 300).map(d => `<tr><td>${day(d[0])}</td><td class="l">${esc(d[1])}</td><td class="l">${companyLink(d[2], d[2])}</td><td class="l">${esc(d[3])}</td><td class="l">${esc(d[4])}</td><td>${fmt(d[5], 0)}</td><td>${fmt(d[6])}</td></tr>`).join("")}</table></div>
     <div class="muted small">${srcLink("https://www.nseindia.com/report-detail/display-bulk-and-block-deals", "NSE bulk and block deals")}</div></div>`;
 }
 
@@ -246,10 +246,21 @@ const DEEP = "Company and sector research";
 const RESEARCH_CATS = [DEEP, "Economists & newsletters", "Fund house views", "Videos"];
 const COMPANY_DOC = /investor presentation|analysts?\b.*\bmeet|institutional investor|con\.? ?call|transcript|credit rating/i;
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// What headlines call the companies whose listed names they rarely print in full
+const ALIASES = {
+  RELIANCE: "RIL", SBIN: "SBI|State Bank of India", TCS: "TCS", INFY: "Infosys", HINDUNILVR: "HUL|Hindustan Unilever",
+  LT: "L&T|Larsen & Toubro", "M&M": "M&M|Mahindra & Mahindra", MARUTI: "Maruti", HCLTECH: "HCLTech|HCL Tech",
+  SUNPHARMA: "Sun Pharma", ULTRACEMCO: "UltraTech", BHARTIARTL: "Airtel", KOTAKBANK: "Kotak Bank|Kotak Mahindra Bank",
+  ONGC: "ONGC", IOC: "IndianOil|IOCL", BPCL: "BPCL", HINDPETRO: "HPCL", NTPC: "NTPC", ADANIENT: "Adani Enterprises",
+  ADANIPORTS: "Adani Ports", TMPV: "Tata Motors", TATASTEEL: "Tata Steel", BAJFINANCE: "Bajaj Finance",
+  INDIGO: "IndiGo", ETERNAL: "Eternal|Zomato", PAYTM: "Paytm", DRREDDY: "Dr Reddy's|Dr. Reddy's", LICI: "LIC",
+  HAL: "HAL", BEL: "BEL", COALINDIA: "Coal India", POWERGRID: "Power Grid", JSWSTEEL: "JSW Steel",
+};
 const NAMES = Object.entries(D.companies || {}).filter(([, c]) => c[1])
-  .map(([symbol, c]) => ({name: c[0], sector: c[1], re: new RegExp(`(^|[^A-Za-z])${escapeRe(c[0])}(?![A-Za-z])`, "i")}));
+  .map(([symbol, c]) => ({symbol, name: c[0], sector: c[1], re: new RegExp(`(^|[^A-Za-z])${escapeRe(c[0])}(?![A-Za-z])`, "i"),
+    short: ALIASES[symbol] && new RegExp(`(^|[^A-Za-z&])(${ALIASES[symbol]})(?![A-Za-z&])`)}));  // short names must match case
 const found = {};
-const mentions = i => found[i.id] ||= NAMES.filter(n => n.re.test(`${i.title} ${i.summary}`));
+const mentions = i => found[i.id] ||= NAMES.filter(n => n.re.test(`${i.title} ${i.summary}`) || n.short?.test(`${i.title} ${i.summary}`));
 const sectorsOf = i => new Set([...mentions(i).map(n => n.sector), i.sector].filter(s => s && s !== "Other"));
 const KINDS = {
   deep: ["Company and sector research", () => (D.news || []).filter(i => i.cat === DEEP)],
@@ -372,11 +383,14 @@ const PAGES = {
   overview: ["Overview", overview], signal: ["Signal", signalPage], markets: ["Markets", markets],
   filings: ["Company filings", () => feedPage(D.filings || [], {filings: true})],
   policy: ["Policy by sector", policyPage],
-  research: ["Research", researchPage],
+  research: ["Research", researchPage], companies: ["Companies", companiesPage],
   news: ["News & opinion", () => feedPage(D.news || [])],
   economy: ["Economy", economy], saved: ["Saved", savedPage], sources: ["Sources", sourcesPage],
 };
-const page = () => PAGES[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
+const page = () => {
+  const key = location.hash.slice(1).split("/")[0];
+  return key === "company" ? "companies" : PAGES[key] ? key : "overview";
+};
 
 function render() {
   const p = page();
@@ -407,6 +421,10 @@ document.addEventListener("click", e => {
     store.set("votes", all);
     if (page() === "signal") fillSignal(); else render();
   }
+  else if (b.dataset.follow) {
+    const name = b.dataset.follow;
+    store.set("watch", watch().includes(name) ? watch().filter(w => w !== name) : [...watch(), name]); render();
+  }
   else if (b.dataset.kind) { state.kind = b.dataset.kind; state.industry = "All"; state.limit = 60; render(); }
   else if (b.dataset.sector) { state.sector = b.dataset.sector; state.limit = 60; render(); }
   else if (b.dataset.cat) { state.cat = b.dataset.cat; state.limit = 60; render(); }
@@ -431,6 +449,12 @@ document.addEventListener("input", e => {
   if (e.target.dataset.note) { const all = saved(); if (all[e.target.dataset.note]) { all[e.target.dataset.note].note = e.target.value; store.set("saved", all); } }
 });
 document.addEventListener("change", e => {
+  if (e.target.id === "findco") {
+    const wanted = e.target.value.trim().toLowerCase();
+    const hit = NAMES.find(n => n.name.toLowerCase() === wanted || n.symbol.toLowerCase() === wanted)
+      || NAMES.find(n => n.name.toLowerCase().startsWith(wanted));
+    if (wanted && hit) location.hash = "company/" + encodeURIComponent(hit.symbol);
+  }
   if (e.target.id === "index") { state.index = e.target.value; render(); }
   if (e.target.id === "industry") { state.industry = e.target.value; fillResults(pageItems()); }
   if (e.target.id === "src") { state.src = e.target.value; fillResults(pageItems()); }

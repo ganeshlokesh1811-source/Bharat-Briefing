@@ -53,6 +53,11 @@ Economic Times and Mint feeds have not been tested yet.
 Add an RSS source by adding one line to `tracker/sources.py`. Edit `tracker/classify.py` to change
 what counts as relevant, how sectors are matched and which companies each theme lists.
 
+## Company pages
+
+Each Nifty 500 company has a page with a year of prices, signals, filings, broker reports, research, news,
+sector policy changes and large deals.
+
 ## Signal filter
 
 The **Signal** page sorts stories into Act on, Worth knowing and Everything else. The rules and their points are

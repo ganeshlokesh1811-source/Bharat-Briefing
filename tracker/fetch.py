@@ -33,6 +33,7 @@ NOW = datetime.now(IST)
 UA = "Mozilla/5.0 (compatible; BharatBriefing/1.0; personal research)"
 
 INDEX_HISTORY_DAYS = int(os.environ.get("INDEX_HISTORY_DAYS", 1100))
+PRICE_HISTORY_DAYS = int(os.environ.get("PRICE_HISTORY_DAYS", 380))
 BREADTH_HISTORY_DAYS = int(os.environ.get("BREADTH_HISTORY_DAYS", 180))
 KEEP_DAYS = {"filings": 30, "policy": 180, "news": 45}
 LONG_LIVED = ("Economists & newsletters", "Fund house views", "Company and sector research")
@@ -306,6 +307,14 @@ def weekdays_back(days):
             yield day
 
 
+def file_date(text):
+    """The trading date written inside an NSE daily file."""
+    first = next(csv.DictReader(io.StringIO(text), skipinitialspace=True), {})
+    for column, fmt in (("DATE1", "%d-%b-%Y"), ("Index Date", "%d-%m-%Y")):
+        if column in first:
+            return datetime.strptime(first[column].strip(), fmt).date()
+
+
 def fetch_days(url_template, days, have, parse, holidays):
     """Download the missing daily files; returns {iso_date: parsed}."""
     todo = [d for d in weekdays_back(days)
@@ -313,7 +322,13 @@ def fetch_days(url_template, days, have, parse, holidays):
 
     def one(day):
         try:
-            return day, parse(get(url_template.format(day.strftime("%d%m%Y"))).decode("utf-8-sig"))
+            text = get(url_template.format(day.strftime("%d%m%Y"))).decode("utf-8-sig")
+            # NSE re-publishes the previous session's file on some non-trading days
+            if file_date(text) not in (None, day):
+                if (NOW.date() - day).days > 7:
+                    holidays.add(day.isoformat())
+                return day, None
+            return day, parse(text)
         except urllib.error.HTTPError as e:
             if e.code == 404 and (NOW.date() - day).days > 7:
                 holidays.add(day.isoformat())
@@ -417,6 +432,38 @@ def update_companies(status):
         record(status, "nse_companies", "NSE · Company industry list", url.format(500), len(companies))
     except Exception as e:
         record(status, "nse_companies", "NSE · Company industry list", url.format(500), error=e)
+
+
+def update_prices(status, holidays):
+    """A year of daily closes for each company that gets its own page."""
+    url = "https://archives.nseindia.com/products/content/sec_bhavdata_full_{}.csv"
+    wanted = set(load("companies", {}))
+    stored = load("prices", {"days": [], "stocks": {}})
+    table = {day: {s: rows[i] for s, rows in stored["stocks"].items() if rows[i]}
+             for i, day in enumerate(stored["days"])}
+
+    def parse(text):
+        rows = {}
+        for r in csv.DictReader(io.StringIO(text), skipinitialspace=True):
+            if r.get("SYMBOL") in wanted and r.get("SERIES") in ("EQ", "BE") and num(r["CLOSE_PRICE"]):
+                turnover = num(r["TURNOVER_LACS"]) or 0
+                rows[r["SYMBOL"]] = [num(r["CLOSE_PRICE"]), num(r["PREV_CLOSE"]),
+                                     round(turnover / 100, 1), num(r.get("DELIV_PER"))]
+        return rows
+
+    try:
+        new = fetch_days(url, PRICE_HISTORY_DAYS, set(table), parse, holidays)
+        table.update(new)
+        cutoff = (NOW.date() - timedelta(days=PRICE_HISTORY_DAYS)).isoformat()
+        days = sorted(d for d in table if d >= cutoff)
+        if not days:
+            raise ValueError("no price files downloaded")
+        if new:
+            symbols = sorted({s for d in days for s in table[d]})
+            save("prices", {"days": days, "stocks": {s: [table[d].get(s) for d in days] for s in symbols}})
+        record(status, "nse_prices", "NSE · Company price history", url.format("DDMMYYYY"), len(days))
+    except Exception as e:
+        record(status, "nse_prices", "NSE · Company price history", url.format("DDMMYYYY"), error=e)
 
 
 def update_deals(status):
@@ -609,6 +656,8 @@ def bundle():
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (DATA / "bundle.js").write_text(f"window.DATA={text};\n", encoding="utf-8")
+    prices = json.dumps(load("prices", {"days": [], "stocks": {}}), separators=(",", ":"))
+    (DATA / "prices.js").write_text(f"window.PRICES={prices};\n", encoding="utf-8")
 
 
 def main():
@@ -620,6 +669,7 @@ def main():
     update_breadth(status, set(holidays))
     update_deals(status)
     update_companies(status)
+    update_prices(status, set(holidays))
     update_rates(status)
     update_history(status)
     update_macro(status)
