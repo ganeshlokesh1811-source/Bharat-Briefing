@@ -1,0 +1,364 @@
+{
+ "source": "SAIL Annual Report 2025-26, typed from page images",
+ "pages": [
+  {
+   "kind": "BS",
+   "basis": "standalone",
+   "page": 74,
+   "rows": [
+    [
+     "Property, plant and equipment",
+     64666.28,
+     65022.9
+    ],
+    [
+     "Capital work-in-progress",
+     10551.69,
+     7206.21
+    ],
+    [
+     "Right of use assets",
+     9888.98,
+     6838.6
+    ],
+    [
+     "Investment property",
+     0.93,
+     0.96
+    ],
+    [
+     "Other Intangible assets",
+     1389.53,
+     1425.69
+    ],
+    [
+     "(f) Inventories",
+     4347.61,
+     4591.88
+    ],
+    [
+     "Investments",
+     1900.12,
+     1758.93
+    ],
+    [
+     "(ii) Trade receivables",
+     0.0,
+     0.0
+    ],
+    [
+     "(iii) Loans",
+     11.53,
+     19.25
+    ],
+    [
+     "(iv) Other financial assets",
+     1735.99,
+     1554.08
+    ],
+    [
+     "Non-Current Tax Assets",
+     474.93,
+     451.35
+    ],
+    [
+     "Other non-current assets",
+     2515.73,
+     2354.92
+    ],
+    [
+     "(a) Inventories",
+     23456.08,
+     29072.36
+    ],
+    [
+     "(i) Trade receivables",
+     6541.39,
+     7557.15
+    ],
+    [
+     "Cash and cash equivalents",
+     9.51,
+     285.62
+    ],
+    [
+     "Bank balances other than",
+     635.85,
+     619.4
+    ],
+    [
+     "(iv) Loans",
+     20.91,
+     22.6
+    ],
+    [
+     "(v) Other financial assets",
+     1454.95,
+     1221.31
+    ],
+    [
+     "Current Tax Assets (net)",
+     0.0,
+     0.0
+    ],
+    [
+     "Other current assets",
+     3646.2,
+     2910.94
+    ],
+    [
+     "Assets classified as held for sale",
+     4.49,
+     3.9
+    ],
+    [
+     "TOTAL ASSETS",
+     133252.7,
+     132918.05
+    ],
+    [
+     "Equity share capital",
+     4130.53,
+     4130.53
+    ],
+    [
+     "Other equity",
+     54064.83,
+     51525.88
+    ],
+    [
+     "(i) Borrowings",
+     7219.03,
+     10100.95
+    ],
+    [
+     "Lease liabilities",
+     9536.64,
+     6553.42
+    ],
+    [
+     "micro enterprises",
+     0.0,
+     0.0
+    ],
+    [
+     "creditors other than micro",
+     0.0,
+     0.0
+    ],
+    [
+     "Other financial liabilities",
+     1657.76,
+     1568.34
+    ],
+    [
+     "(b) Provisions",
+     6144.48,
+     6094.62
+    ],
+    [
+     "Deferred tax liabilities",
+     6373.82,
+     6422.33
+    ]
+   ]
+  },
+  {
+   "kind": "CF",
+   "basis": "consolidated",
+   "page": 274,
+   "rows": [
+    [
+     "Profit before tax",
+     4505.51,
+     3251.53
+    ],
+    [
+     "Depreciation and amortisation",
+     5987.68,
+     5650.68
+    ],
+    [
+     "disposal of fixed assets",
+     118.93,
+     43.93
+    ],
+    [
+     "Interest income",
+     -372.74,
+     -311.11
+    ],
+    [
+     "Dividend income",
+     -9.02,
+     -7.02
+    ],
+    [
+     "Finance costs",
+     2158.15,
+     2793.17
+    ],
+    [
+     "sale of non-current investment",
+     -0.41,
+     -0.06
+    ],
+    [
+     "Allowance for doubtful",
+     7.68,
+     164.84
+    ],
+    [
+     "Other allowances",
+     172.6,
+     131.78
+    ],
+    [
+     "Share of profit from joint ventures",
+     -425.39,
+     -486.78
+    ],
+    [
+     "written back",
+     -257.9,
+     -244.63
+    ],
+    [
+     "before working capital changes",
+     11885.09,
+     10986.33
+    ],
+    [
+     "Trade receivables",
+     1111.63,
+     594.74
+    ],
+    [
+     "other financial assets and other assets",
+     -995.91,
+     2932.18
+    ],
+    [
+     "Trade payable",
+     382.48,
+     -4828.54
+    ],
+    [
+     "other liabilities",
+     1588.22,
+     -2691.93
+    ],
+    [
+     "Provisions",
+     34.05,
+     77.97
+    ],
+    [
+     "Inventories",
+     5717.83,
+     3487.64
+    ],
+    [
+     "post working capital changes",
+     19723.39,
+     10558.39
+    ],
+    [
+     "Income tax paid",
+     -684.09,
+     -644.09
+    ],
+    [
+     "operating activities (A)",
+     19039.3,
+     9914.3
+    ],
+    [
+     "intangibles",
+     -8758.07,
+     -6221.15
+    ],
+    [
+     "Proceeds from sale/disposal",
+     661.12,
+     843.72
+    ],
+    [
+     "current and non-current investments",
+     0.42,
+     -2.99
+    ],
+    [
+     "fixed deposits",
+     -28.55,
+     -71.73
+    ],
+    [
+     "Interest received",
+     216.83,
+     176.63
+    ],
+    [
+     "Dividend received",
+     9.02,
+     7.02
+    ],
+    [
+     "investing activities (B)",
+     -7899.23,
+     -5268.5
+    ],
+    [
+     "Proceeds from long-term borrowings",
+     1125.0,
+     1250.0
+    ],
+    [
+     "Repayment of long-term",
+     -727.59,
+     -1083.72
+    ],
+    [
+     "short-term borrowings",
+     -8583.4,
+     -956.13
+    ],
+    [
+     "Lease liabilities",
+     -1101.64,
+     -822.34
+    ],
+    [
+     "Finance cost paid",
+     -1454.48,
+     -2398.36
+    ],
+    [
+     "Dividend paid",
+     -660.88,
+     -413.05
+    ],
+    [
+     "financing activities (C)",
+     -11402.99,
+     -4423.6
+    ],
+    [
+     "Net change in cash",
+     -262.92,
+     222.2
+    ],
+    [
+     "beginning of the year",
+     291.58,
+     69.38
+    ],
+    [
+     "end of the year",
+     28.66,
+     291.58
+    ]
+   ]
+  }
+ ]
+}
