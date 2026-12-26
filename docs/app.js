@@ -18,7 +18,7 @@ const BROKER = (D.brokers || []).map(([date, company, broker, action, price, tar
   link, src: broker, cat: "Broker report", date: date + "T12:00:00+05:30"}));
 const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || []), ...BROKER];
 const BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", kind: "deep", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
+const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", days: 3, tier: "act", kind: "deep", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
 
 /* ---------- charts ---------- */
 const charts = [];
@@ -166,6 +166,7 @@ function overview() {
     ${card("One year, rebased to 100", lineChart(cmp, {digits: 1}), NSE_IDX())}
     ${card("Advances minus declines", lineChart([{name: "Net advances", color: "var(--s1)", points: (D.breadth || []).map(b => [b[0], b[1] - b[2]])}], {digits: 0}), "NSE main-board (EQ series) stocks")}
   </div>
+  <h2>What matters now</h2><div class="card">${ranked(1).filter(r => r.tier === "act").slice(0, 8).map(signalRow).join("") || `<p class="muted">Nothing has reached "Act on" in the last 24 hours.</p>`}<p class="small"><a href="#signal">All signals</a></p></div>
   ${watch().length ? `<h2>Your watchlist</h2><div class="card">${list(results, "No recent filings from your watchlist.")}</div>` : ""}
   <h2>Latest</h2><div class="grid">
     ${card("RBI", list(latest((D.policy || []).filter(i => i.src === "RBI"))))}
@@ -212,6 +213,7 @@ function feedPage(items, {filings = false} = {}) {
   <div class="card" id="results"></div>`;
 }
 function fillResults(items) {
+  if (page() === "signal") return fillSignal();
   const q = state.q.toLowerCase();
   const hit = items.filter(i => (page() === "policy" ? inView(i) : page() === "research" ? inResearch(i) : state.cat === "All" || i.cat === state.cat) && (state.src === "All" || page() === "research" || i.src === state.src)
     && (!q || (i.title + " " + i.summary).toLowerCase().includes(q)) && (!state.watchOnly || watched(i.title))
@@ -272,6 +274,57 @@ function researchPage() {
   <div class="muted small">Save any report, post or video you find with Saved → Add your own link.</div></div>`;
 }
 
+/* ---------- signal ---------- */
+const TIERS = {act: "Act on", know: "Worth knowing", rest: "Everything else"};
+const votes = () => store.get("votes", {});
+const kindOf = i => i.cat === "Broker report" ? "broker" : (D.filings || []).includes(i) ? "filing"
+  : RESEARCH_CATS.includes(i.cat) ? "research" : (D.policy || []).includes(i) ? "policy" : "news";
+const largeNames = new Set(Object.values(D.companies || {}).filter(c => c[2]).map(c => c[0]));
+let storyCache;
+const stories = () => storyCache ||= groupStories([...ITEMS].sort((a, b) => b.date.localeCompare(a.date)))
+  .map(s => ({item: s.item, outlets: s.sources.size, kind: kindOf(s.item)}));
+
+// Companies often file the same event several times; keep the best-ranked one
+const onePerCompanyEvent = seen => r => {
+  if (!(D.filings || []).includes(r.item)) return true;
+  const key = `${r.item.title}|${r.why[0]}`;
+  return !seen.has(key) && !!seen.add(key);
+};
+
+// Every story in the period, scored; the watchlist and your votes can change between calls
+function ranked(days) {
+  const since = Date.parse(D.meta?.updated || new Date()) - days * 864e5;
+  const mine = votes(), bySource = {};
+  for (const v of Object.values(mine)) bySource[v.src] = (bySource[v.src] || 0) + v.v;
+  return stories().filter(s => Date.parse(s.item.date) >= since).map(({item, outlets, kind}) => ({item, ...scoreItem(item, {
+    kind, outlets, largeCompany: mentions(item).some(n => largeNames.has(n.name)),
+    watched: watched(`${item.title} ${item.summary}`), vote: mine[item.id]?.v || 0, sourceVotes: bySource[item.src] || 0,
+  })})).sort((a, b) => b.score - a.score || b.item.date.localeCompare(a.item.date))
+    .filter(onePerCompanyEvent(new Set()));
+}
+
+function signalRow(r) {
+  const v = votes()[r.item.id]?.v || 0;
+  const vote = (value, label) => `<button class="small ${v === value ? "on" : ""}" data-vote="${value}" data-id="${esc(r.item.id)}">${label}</button>`;
+  return `<div class="ranked">${itemRow(r.item)}<div class="why small muted"><span>${esc(r.why.join(" · ") || "Nothing marks it as important")}</span><span>${vote(1, "Useful")} ${vote(-1, "Noise")}</span></div></div>`;
+}
+
+function signalPage() {
+  return `<div class="controls">${[[1, "24 hours"], [3, "3 days"], [7, "7 days"]].map(d => `<button data-days="${d[0]}" class="${state.days === d[0] ? "on" : ""}">${d[1]}</button>`).join("")}
+    <input type="search" id="q" placeholder="Search" value="${esc(state.q)}"></div>
+  <div class="controls" id="tiers"></div>
+  <p class="muted small">Ranked by fixed rules, not judgement: each item shows why it landed here, and nothing is deleted. Add companies to your watchlist on Company filings to lift them. Your Useful and Noise marks stay in this browser.</p>
+  <div class="card" id="results"></div>`;
+}
+function fillSignal() {
+  const q = state.q.toLowerCase();
+  const all = ranked(state.days).filter(r => !q || `${r.item.title} ${r.item.summary}`.toLowerCase().includes(q));
+  $("#tiers").innerHTML = Object.entries(TIERS).map(([k, label]) => `<button data-tier="${k}" class="${state.tier === k ? "on" : ""}">${label} (${all.filter(r => r.tier === k).length})</button>`).join("");
+  const hit = all.filter(r => r.tier === state.tier);
+  $("#results").innerHTML = (hit.length ? hit.slice(0, state.limit).map(signalRow).join("") : `<p class="muted">Nothing at this level in this period.</p>`)
+    + (hit.length > state.limit ? `<button id="more">Show more</button>` : "");
+}
+
 function economy() {
   const year = y => String(y);
   const cards = Object.values(D.macro || {}).map(m => {
@@ -316,7 +369,7 @@ function sourcesPage() {
 }
 
 const PAGES = {
-  overview: ["Overview", overview], markets: ["Markets", markets],
+  overview: ["Overview", overview], signal: ["Signal", signalPage], markets: ["Markets", markets],
   filings: ["Company filings", () => feedPage(D.filings || [], {filings: true})],
   policy: ["Policy by sector", policyPage],
   research: ["Research", researchPage],
@@ -330,7 +383,7 @@ function render() {
   charts.length = 0; tip();
   $("#nav").innerHTML = Object.entries(PAGES).map(([k, v]) => `<a href="#${k}" class="${k === p ? "on" : ""}">${v[0]}</a>`).join("");
   $("#main").innerHTML = PAGES[p][1]();
-  if (["filings", "policy", "news", "research"].includes(p)) fillResults(pageItems());
+  if (["signal", "filings", "policy", "news", "research"].includes(p)) fillResults(pageItems());
   drawCharts();
 }
 
@@ -346,6 +399,14 @@ document.addEventListener("click", e => {
     else { b.textContent = all[id] ? "★" : "☆"; }
   } else if (b.dataset.range) { state.range = +b.dataset.range; render(); }
   else if (b.dataset.years) { state.years = +b.dataset.years; render(); }
+  else if (b.dataset.days) { state.days = +b.dataset.days; state.limit = 60; render(); }
+  else if (b.dataset.tier) { state.tier = b.dataset.tier; state.limit = 60; fillSignal(); }
+  else if (b.dataset.vote) {
+    const all = votes(), id = b.dataset.id, value = +b.dataset.vote;
+    if (all[id]?.v === value) delete all[id]; else all[id] = {v: value, src: BY_ID[id]?.src};
+    store.set("votes", all);
+    if (page() === "signal") fillSignal(); else render();
+  }
   else if (b.dataset.kind) { state.kind = b.dataset.kind; state.industry = "All"; state.limit = 60; render(); }
   else if (b.dataset.sector) { state.sector = b.dataset.sector; state.limit = 60; render(); }
   else if (b.dataset.cat) { state.cat = b.dataset.cat; state.limit = 60; render(); }
@@ -358,7 +419,7 @@ document.addEventListener("click", e => {
   } else if (b.id === "more") { state.limit += 100; fillResults(pageItems()); }
   else if (b.id === "export") {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({saved: saved(), watch: watch()}, null, 2)], {type: "application/json"}));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({saved: saved(), watch: watch(), votes: votes()}, null, 2)], {type: "application/json"}));
     a.download = "tracker-backup.json"; a.click();
   }
 });
@@ -375,7 +436,7 @@ document.addEventListener("change", e => {
   if (e.target.id === "src") { state.src = e.target.value; fillResults(pageItems()); }
   if (e.target.id === "import" && e.target.files[0]) e.target.files[0].text().then(t => {
     const d = JSON.parse(t);
-    store.set("saved", {...saved(), ...d.saved}); store.set("watch", [...new Set([...watch(), ...(d.watch || [])])]); render();
+    store.set("saved", {...saved(), ...d.saved}); store.set("votes", {...votes(), ...d.votes}); store.set("watch", [...new Set([...watch(), ...(d.watch || [])])]); render();
   }).catch(() => alert("That file is not a tracker backup."));
 });
 document.addEventListener("submit", e => {

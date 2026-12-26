@@ -53,6 +53,11 @@ Economic Times and Mint feeds have not been tested yet.
 Add an RSS source by adding one line to `tracker/sources.py`. Edit `tracker/classify.py` to change
 what counts as relevant, how sectors are matched and which companies each theme lists.
 
+## Signal filter
+
+The **Signal** page sorts stories into Act on, Worth knowing and Everything else. The rules and their points are
+in `docs/signal.js`.
+
 ## Limits
 
 - End-of-day data, not live prices.

@@ -51,6 +51,10 @@ input[type=search] { min-width: 240px; flex: 1; }
 .item a.title:hover { text-decoration: underline; }
 .item p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 .item p.impact { color: var(--text); border-left: 3px solid var(--s1); padding-left: 8px; }
+.ranked { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.ranked .item { border-bottom: 0; padding-bottom: 4px; }
+.why { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-left: 30px; }
+button.small { padding: 1px 8px; }
 .star { border: 0; background: none; font-size: 18px; padding: 0 2px; align-self: flex-start; }
 .note { width: 100%; margin-top: 6px; font-size: 13.5px; }
 .scroll { overflow-x: auto; }
