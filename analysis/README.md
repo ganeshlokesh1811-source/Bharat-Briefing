@@ -1,7 +1,7 @@
 # Company analysis (Phase 1)
 
-On the website, open **Analyse**: the code below runs inside your browser and nothing needs installing.
-The instructions here are for running it on your computer instead.
+This is an unfinished experiment and is not part of the website. It does not yet line up the same item across
+years reliably.
 
 Reads annual report PDFs on your own computer, extracts the balance sheet, profit and loss and cash flow
 statements (standalone and consolidated), checks that they add up and writes an Excel file that gives the

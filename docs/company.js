@@ -39,7 +39,6 @@ function companiesPage() {
   const company = D.companies?.[symbol];
   if (!company?.[1]) return companyList();
   loadPrices();
-  setTimeout(() => showSaved(symbol));
   const [name, sector] = company;
   const about = i => mentions(i).some(n => n.symbol === symbol);
   const recent = arr => arr.filter(about).sort((a, b) => b.date.localeCompare(a.date));
@@ -71,7 +70,6 @@ function companiesPage() {
   <h2>${esc(name)} <span class="muted small">${esc(symbol)} · ${esc(sector)}</span></h2>
   <div class="controls"><button data-follow="${esc(name)}" class="${watch().includes(name) ? "on" : ""}">${watch().includes(name) ? "✓ On your watchlist" : "Add to watchlist"}</button>
     <a href="https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(symbol)}" target="_blank" rel="noopener">Quote and financials on NSE</a></div>
-  <h2>Financial analysis</h2><div class="card" id="analysisbox"></div>
   ${prices}
   <h2>Signals, last 30 days</h2><div class="card">${signals.map(signalRow).join("") || `<p class="muted">Nothing above the noise.</p>`}</div>
   ${section("Company filings", recent(D.filings || []), "None collected yet. Filing history builds up from 25 December 2026.")}
