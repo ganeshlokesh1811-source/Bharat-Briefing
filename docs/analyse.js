@@ -31,9 +31,11 @@ async function showSaved(symbol) {
   const box = document.getElementById("analysisbox");
   if (!box) return;
   const entry = await savedStore("readonly", s => s.get(symbol)).catch(() => null);
+  const reports = `<p class="small">Get the reports: <a href="https://www.screener.in/company/${encodeURIComponent(symbol)}/consolidated/#documents" target="_blank" rel="noopener">${esc(symbol)} documents on Screener ↗</a>. Download the annual reports you want, then add them here together.</p>`;
   box.innerHTML = entry
     ? `${downloadLink(entry, "Download analysis (Excel)")} <button data-analyse="${esc(symbol)}">Update with more reports</button><p class="muted small">${esc(savedNote(entry))}</p>`
     : `<button data-analyse="${esc(symbol)}">Add annual reports</button><p class="muted small">No analysis saved yet. Add this company's reports once and the download stays on this page, in this browser.</p>`;
+  box.innerHTML += reports;
 }
 
 async function showSavedList() {
