@@ -25,6 +25,7 @@ from pathlib import Path
 
 import classify
 import credit
+import heatmap
 from sources import DIRECTORY, FEED_FLAGS, FEEDS, MACRO
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -620,6 +621,23 @@ def update_credit(status):
           file=sys.stderr)
 
 
+def update_heatmap(status):
+    """Once a day at most: a new Bulletin appears monthly."""
+    store = load("heatmap", {})
+    today = NOW.date()
+    if store.get("checked") == today.isoformat():
+        return
+    name, error = "RBI · Indicator heatmaps", None
+    try:
+        store = heatmap.update(store, lambda url: get(url, tries=1), DATA / "heatmap", today,
+                               lambda: time.sleep(credit.PAUSE))
+    except Exception as e:
+        error = e
+    store["checked"] = today.isoformat()
+    save("heatmap", store)
+    record(status, "rbi_heatmap", name, credit.SITE, len(store.get("tables", [])), error)
+
+
 def update_history(status):
     history = load("history", {})
     for key, (title, publisher, url, page, date_col, value_col) in HISTORY.items():
@@ -669,7 +687,7 @@ def update_macro(status):
 def bundle():
     """One script file, so the site also works when opened straight from disk."""
     names = ["filings", "policy", "news", "indices", "breadth", "movers", "deals",
-             "rates", "history", "companies", "brokers", "credit", "macro", "status", "meta"]
+             "rates", "history", "companies", "brokers", "credit", "heatmap", "macro", "status", "meta"]
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (DATA / "bundle.js").write_text(f"window.DATA={text};\n", encoding="utf-8")
@@ -690,6 +708,7 @@ def main():
     update_rates(status)
     update_history(status)
     update_credit(status)
+    update_heatmap(status)
     update_macro(status)
     update_brokers(status)
     save("holidays", sorted(holidays))

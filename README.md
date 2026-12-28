@@ -46,6 +46,7 @@ Economic Times and Mint feeds have not been tested yet.
 | Broker research | Business Standard research report listing (links to each broker's PDF) |
 | Video | YouTube channel feeds |
 | Bank lending by industry (Trends page) | RBI Bulletin tables, collected by `tracker/credit.py` |
+| High-frequency indicator heatmaps (Indicators page) | RBI Bulletin, shown as published |
 | Indices, valuations, breadth, deals | NSE daily files |
 | Current rates and currency | RBI home page |
 | Rate and currency history | FRED (St. Louis Fed); repo rate from the RBI Handbook and policy statements |

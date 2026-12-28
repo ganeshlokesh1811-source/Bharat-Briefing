@@ -336,6 +336,17 @@ function fillSignal() {
     + (hit.length > state.limit ? `<button id="more">Show more</button>` : "");
 }
 
+function indicatorsPage() {
+  const h = D.heatmap;
+  if (!h?.tables?.length) return `<p class="muted">The indicator tables have not been collected yet.</p>`;
+  const issue = new Date(h.issue + "-01T00:00:00").toLocaleDateString("en-IN", {month: "long", year: "numeric"});
+  return `<h2>High-frequency indicators</h2>
+  <p class="muted">The Reserve Bank's own heatmaps from its ${issue} Bulletin, shown as published. Green is each series' stronger months, red its weaker ones.
+  Tap a table to open it full size. ${srcLink(h.url, "RBI, State of the Economy")}.</p>
+  ${h.tables.map(t => `<div class="card heat"><a href="data/heatmap/${esc(t.file)}" target="_blank" rel="noopener"><img src="data/heatmap/${esc(t.file)}" alt="${esc(t.title)}"></a></div>`).join("")}
+  <p class="muted small">Figures are compiled by RBI from the sources printed under each table. The PMI readings belong to S&amp;P Global.</p>`;
+}
+
 function economy() {
   const year = y => String(y);
   const cards = Object.values(D.macro || {}).map(m => {
@@ -380,7 +391,7 @@ function sourcesPage() {
 }
 
 const PAGES = {
-  overview: ["Overview", overview], signal: ["Signal", signalPage], trends: ["Trends", trendsPage], markets: ["Markets", markets],
+  overview: ["Overview", overview], signal: ["Signal", signalPage], trends: ["Trends", trendsPage], indicators: ["Indicators", indicatorsPage], markets: ["Markets", markets],
   filings: ["Company filings", () => feedPage(D.filings || [], {filings: true})],
   policy: ["Policy by sector", policyPage],
   research: ["Research", researchPage], companies: ["Companies", companiesPage],
