@@ -18,7 +18,7 @@ const BROKER = (D.brokers || []).map(([date, company, broker, action, price, tar
   link, src: broker, cat: "Broker report", date: date + "T12:00:00+05:30"}));
 const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || []), ...BROKER];
 const BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", days: 3, tier: "act", kind: "deep", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
+const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", days: 3, tier: "act", trendView: "industry", kind: "deep", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
 
 /* ---------- charts ---------- */
 const charts = [];
@@ -380,7 +380,7 @@ function sourcesPage() {
 }
 
 const PAGES = {
-  overview: ["Overview", overview], signal: ["Signal", signalPage], markets: ["Markets", markets],
+  overview: ["Overview", overview], signal: ["Signal", signalPage], trends: ["Trends", trendsPage], markets: ["Markets", markets],
   filings: ["Company filings", () => feedPage(D.filings || [], {filings: true})],
   policy: ["Policy by sector", policyPage],
   research: ["Research", researchPage], companies: ["Companies", companiesPage],

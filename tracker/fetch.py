@@ -24,6 +24,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import classify
+import credit
 from sources import DIRECTORY, FEED_FLAGS, FEEDS, MACRO
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -603,6 +604,22 @@ def repo_history():
             "url": table_url, "points": points, "step": True}
 
 
+def update_credit(status):
+    """Once a day at most: RBI publishes these tables monthly."""
+    store = load("credit", {})
+    today = NOW.date()
+    if store.get("checked") == today.isoformat():
+        return
+    fetched, missing, refused = credit.update(store, lambda url: get(url, tries=1), today)
+    save("credit", store)
+    error = None
+    if not store.get("industry"):
+        error = ValueError(refused or "no tables found yet")
+    record(status, "rbi_credit", "RBI · Bank lending by industry", credit.SITE, len(store.get("industry", {})), error)
+    print(f"     credit: {fetched} issues added, {missing} still to fetch" + (f", stopped: {refused}" if refused else ""),
+          file=sys.stderr)
+
+
 def update_history(status):
     history = load("history", {})
     for key, (title, publisher, url, page, date_col, value_col) in HISTORY.items():
@@ -652,7 +669,7 @@ def update_macro(status):
 def bundle():
     """One script file, so the site also works when opened straight from disk."""
     names = ["filings", "policy", "news", "indices", "breadth", "movers", "deals",
-             "rates", "history", "companies", "brokers", "macro", "status", "meta"]
+             "rates", "history", "companies", "brokers", "credit", "macro", "status", "meta"]
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (DATA / "bundle.js").write_text(f"window.DATA={text};\n", encoding="utf-8")
@@ -672,6 +689,7 @@ def main():
     update_prices(status, set(holidays))
     update_rates(status)
     update_history(status)
+    update_credit(status)
     update_macro(status)
     update_brokers(status)
     save("holidays", sorted(holidays))
