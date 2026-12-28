@@ -60,6 +60,11 @@ what counts as relevant, how sectors are matched and which companies each theme 
 Each Nifty 500 company has a page with a year of prices, signals, filings, broker reports, research, news,
 sector policy changes and large deals.
 
+## Trends scorecard
+
+The sectors and the rules are at the top of `docs/trends.js`. Production, sales and import figures are in
+`docs/data/activity.json`, typed by hand from RBI's heatmap tables: update it when a new Bulletin appears.
+
 ## Signal filter
 
 The **Signal** page sorts stories into Act on, Worth knowing and Everything else. The rules and their points are

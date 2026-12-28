@@ -57,6 +57,17 @@ input[type=search] { min-width: 240px; flex: 1; }
 button.small { padding: 1px 8px; }
 .heat { background: #fff; margin-bottom: 14px; }
 .heat img { display: block; width: 100%; max-width: 860px; height: auto; margin: 0 auto; }
+.theme { margin-bottom: 8px; }
+.theme summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; color: var(--text); font-size: 14px; margin: 0; }
+.theme-name { font-weight: 650; min-width: 220px; }
+.verdict { min-width: 130px; }
+.legs { display: flex; flex-wrap: wrap; gap: 6px; }
+.leg { border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; font-size: 12.5px; }
+.leg.up { border-color: var(--up); color: var(--up); }
+.leg.down { border-color: var(--down); color: var(--down); }
+.leg.none { color: var(--muted); border-style: dashed; }
+.theme h3 { margin: 12px 0 4px; }
+.theme p { margin: 3px 0; }
 .star { border: 0; background: none; font-size: 18px; padding: 0 2px; align-self: flex-start; }
 .note { width: 100%; margin-top: 6px; font-size: 13.5px; }
 .scroll { overflow-x: auto; }

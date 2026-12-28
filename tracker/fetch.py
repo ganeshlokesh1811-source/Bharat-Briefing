@@ -26,6 +26,7 @@ from pathlib import Path
 import classify
 import credit
 import heatmap
+import sectors
 from sources import DIRECTORY, FEED_FLAGS, FEEDS, MACRO
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -687,7 +688,7 @@ def update_macro(status):
 def bundle():
     """One script file, so the site also works when opened straight from disk."""
     names = ["filings", "policy", "news", "indices", "breadth", "movers", "deals",
-             "rates", "history", "companies", "brokers", "credit", "heatmap", "macro", "status", "meta"]
+             "rates", "history", "companies", "brokers", "credit", "heatmap", "activity", "sectors", "macro", "status", "meta"]
     data = {n: load(n, None) for n in names}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (DATA / "bundle.js").write_text(f"window.DATA={text};\n", encoding="utf-8")
@@ -702,6 +703,7 @@ def main():
     update_feeds(status)
     update_indices(status, holidays)
     update_breadth(status, set(holidays))
+    save("sectors", sectors.summarise(load("prices", {"days": [], "stocks": {}}), load("companies", {})))
     update_deals(status)
     update_companies(status)
     update_prices(status, set(holidays))
