@@ -613,8 +613,8 @@ def update_credit(status):
     fetched, missing, refused = credit.update(store, lambda url: get(url, tries=1), today)
     save("credit", store)
     error = None
-    if not store.get("industry"):
-        error = ValueError(refused or "no tables found yet")
+    if refused or not store.get("industry"):  # show a refusal even though earlier figures are still on the page
+        error = OSError(refused or "no tables found yet")
     record(status, "rbi_credit", "RBI · Bank lending by industry", credit.SITE, len(store.get("industry", {})), error)
     print(f"     credit: {fetched} issues added, {missing} still to fetch" + (f", stopped: {refused}" if refused else ""),
           file=sys.stderr)
