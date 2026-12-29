@@ -68,6 +68,17 @@ button.small { padding: 1px 8px; }
 .leg.none { color: var(--muted); border-style: dashed; }
 .theme h3 { margin: 12px 0 4px; }
 .theme p { margin: 3px 0; }
+.heatwrap { padding: 0; overflow-x: auto; }
+table.heatmap { border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+.heatmap td { color: #111; padding: 4px 6px; min-width: 50px; border-bottom: 1px solid var(--surface); }
+.heatmap th { font-weight: 500; }
+.heatmap th:first-child { position: sticky; left: 0; background: var(--surface); text-align: left; min-width: 230px; white-space: normal; z-index: 1; }
+.heatmap tr:first-child th { font-weight: 650; }
+.heatmap tr.section th { font-weight: 700; text-align: left; background: var(--line); position: static; }
+.heatmap tr.section span { position: sticky; left: 8px; }
+.heatmap button.row { border: 0; background: none; padding-block: 0; text-align: left; font-size: 12.5px; }
+.heatmap button.row.on { font-weight: 700; text-decoration: underline; }
+@media (max-width: 600px) { .heatmap th:first-child { min-width: 140px; } }
 .star { border: 0; background: none; font-size: 18px; padding: 0 2px; align-self: flex-start; }
 .note { width: 100%; margin-top: 6px; font-size: 13.5px; }
 .scroll { overflow-x: auto; }

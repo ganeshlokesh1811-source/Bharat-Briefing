@@ -18,7 +18,7 @@ const BROKER = (D.brokers || []).map(([date, company, broker, action, price, tar
   link, src: broker, cat: "Broker report", date: date + "T12:00:00+05:30"}));
 const ITEMS = [...(D.filings || []), ...(D.policy || []), ...(D.news || []), ...BROKER];
 const BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", days: 3, tier: "act", trendView: "industry", kind: "deep", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
+const state = {index: "Nifty 50", range: 365, years: 10, sector: "changes", days: 3, tier: "act", trendView: "industry", indicator: "", kind: "deep", industry: "All", hideRoutine: true, q: "", cat: "All", src: "All", watchOnly: false, limit: 60};
 
 /* ---------- charts ---------- */
 const charts = [];
@@ -334,17 +334,6 @@ function fillSignal() {
   const hit = all.filter(r => r.tier === state.tier);
   $("#results").innerHTML = (hit.length ? hit.slice(0, state.limit).map(signalRow).join("") : `<p class="muted">Nothing at this level in this period.</p>`)
     + (hit.length > state.limit ? `<button id="more">Show more</button>` : "");
-}
-
-function indicatorsPage() {
-  const h = D.heatmap;
-  if (!h?.tables?.length) return `<p class="muted">The indicator tables have not been collected yet.</p>`;
-  const issue = new Date(h.issue + "-01T00:00:00").toLocaleDateString("en-IN", {month: "long", year: "numeric"});
-  return `<h2>High-frequency indicators</h2>
-  <p class="muted">The Reserve Bank's own heatmaps from its ${issue} Bulletin, shown as published. Green is each series' stronger months, red its weaker ones.
-  Tap a table to open it full size. ${srcLink(h.url, "RBI, State of the Economy")}.</p>
-  ${h.tables.map(t => `<div class="card heat"><a href="data/heatmap/${esc(t.file)}" target="_blank" rel="noopener"><img src="data/heatmap/${esc(t.file)}" alt="${esc(t.title)}"></a></div>`).join("")}
-  <p class="muted small">Figures are compiled by RBI from the sources printed under each table. The PMI readings belong to S&amp;P Global.</p>`;
 }
 
 function economy() {
